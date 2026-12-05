@@ -23,6 +23,7 @@ namespace IW3SR
 		static void Standalone();
 
 		static void AllowMultipleInstances();
+		static void AllowVoiceWithoutMicrophone();
 		static void DisableAimAssistTargets();
 		static void DisablePunkbuster();
 		static void FixDownloadRate();

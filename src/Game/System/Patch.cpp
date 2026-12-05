@@ -83,6 +83,7 @@ namespace IW3SR
 		UseStandalone = true;
 
 		AllowMultipleInstances();
+		AllowVoiceWithoutMicrophone();
 		DisablePunkbuster();
 		SkipImproperQuitPrompt();
 		SkipOptimalSettingsPrompt();
@@ -299,6 +300,17 @@ namespace IW3SR
 		// push 0x33 to a jmp over the prompt.
 		Memory::Set<uint8_t>(site, 0xEB);
 		Memory::Set<uint8_t>(site + 1, 0x50);
+	}
+
+	// Retail's Voice_Init takes its 64 playback buffers from the capture pool, whose allocator answers null
+	// when no recording device opened (a remote desktop session), and the loop dereferences it at startup.
+	// The capture functions check the flag themselves, so the loop's copy of the check goes.
+	void Patch::AllowVoiceWithoutMicrophone()
+	{
+		constexpr uintptr_t site = 0x57AB09;
+
+		// jne to jmp, onto the allocation.
+		Memory::Set<uint8_t>(site, 0xEB);
 	}
 
 	void Patch::SkipOptimalSettingsPrompt()
