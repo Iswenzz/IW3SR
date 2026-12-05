@@ -19,6 +19,26 @@ static bool IsGameProcess()
 	return name == "iw3mp.exe";
 }
 
+// IW3SR's addresses are those of the 1.7 build. Any other exe, such as Steam's 2018 one, crashes on the
+// first of them.
+static bool IsSupportedGame()
+{
+	const auto base = reinterpret_cast<const BYTE *>(GetModuleHandle(nullptr));
+	const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+	const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+	return nt->FileHeader.TimeDateStamp == 0x4859A219;
+}
+
+// From its own thread: a message box under the loader lock can deadlock the game.
+static DWORD WINAPI WarnUnsupported(LPVOID)
+{
+	MessageBox(nullptr,
+		"This iw3mp.exe is not the Call of Duty 4 1.7 build IW3SR works with, so the game starts without "
+		"IW3SR.\n\nInstall CoD4X, which brings the 1.7 iw3mp.exe, or replace iw3mp.exe with the 1.7 one.",
+		"IW3SR", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+	return 0;
+}
+
 static HMODULE RealLibrary()
 {
 	static HMODULE library = []
@@ -41,6 +61,12 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved)
 		DisableThreadLibraryCalls(hModule);
 		if (!IsGameProcess())
 			return TRUE;
+		if (!IsSupportedGame())
+		{
+			if (const HANDLE thread = CreateThread(nullptr, 0, WarnUnsupported, nullptr, 0, nullptr))
+				CloseHandle(thread);
+			return TRUE;
+		}
 
 		const auto bin = ExeDirectory() / "iw3sr" / "Bin";
 		SetDllDirectory(bin.string().c_str());
