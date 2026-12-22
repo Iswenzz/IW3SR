@@ -55,12 +55,12 @@ namespace IW3SR
 		static void Step(const pmove_t* pm, const pml_t* pml);
 		static void Bounce(const pmove_t* pm, const pml_t* pml, const trace_t& trace, float before);
 
+		static bool Active();
 		static int MovementFps();
 		static int RenderFps();
 		static int DisplayFps();
 
 	private:
-		static bool Active();
 		static void Split(int localClientNum);
 		static void Advance();
 		static void ForceStance(const playerState_s& ps, int sequence);

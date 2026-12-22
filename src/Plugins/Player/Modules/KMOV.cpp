@@ -5,6 +5,10 @@
 
 #include <random>
 
+// The turn and fall measured are already a frame's worth, so nothing about them scales with the frame time. This is
+// the look the powers were tuned for, at 125 fps.
+constexpr float SwayScale = 1.0f / 125.0f;
+
 constexpr const char* modes = "Player\0FPS\0Velocity\0Map\0Timer\0Health\0Hook\0";
 
 namespace IW3SR::Addons
@@ -156,8 +160,8 @@ namespace IW3SR::Addons
 
 	vec2 KMOV::Angles()
 	{
-		float x = (AnglesDelta[1] * AnglesPower) * UI::DeltaTime();
-		float y = (AnglesDelta[0] * AnglesPower) * UI::DeltaTime();
+		float x = (AnglesDelta[1] * AnglesPower) * SwayScale;
+		float y = (AnglesDelta[0] * AnglesPower) * SwayScale;
 		x = std::clamp(x, -0.5f, 0.5f);
 		y = std::clamp(y, -0.5f, 0.5f);
 		return { x, y };
@@ -168,7 +172,7 @@ namespace IW3SR::Addons
 		const float jumpMax = 40;
 		float jumpOrigin = std::clamp(JumpOrigin, -jumpMax, jumpMax);
 		float multiplier = IsBouncing ? 0.5f : 1.0f;
-		float jumpValue = ((jumpOrigin * multiplier) * JumpPower) * UI::DeltaTime();
+		float jumpValue = ((jumpOrigin * multiplier) * JumpPower) * SwayScale;
 		return std::clamp(-jumpValue, -0.5f, 0.5f);
 	}
 

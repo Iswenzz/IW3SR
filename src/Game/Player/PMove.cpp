@@ -8,38 +8,52 @@
 #include "Game/Player/Q3Missiles.hpp"
 #include "Game/Renderer/VR/VR.hpp"
 #include "Game/System/Protocol.hpp"
+#include "Game/System/ServerDemo.hpp"
 #include "Game/System/Timestep.hpp"
 
-#define Q3_WEAPON_HISTORY 256
-#define MONKEY_HISTORY 256
+#define STEP_HISTORY 256
+#define POF_FOLLOW 0x2
 
 namespace IW3SR
 {
-	struct Q3WeaponFrame
+	// The state after each predicted command, by the command's time. The times are apart from the states: a
+	// search through those would walk most of a megabyte, twice a step.
+	template <class State>
+	struct StepHistory
 	{
-		int serverTime;
-		Q3WeaponState state;
+		std::array<int, STEP_HISTORY> Times{};
+		std::array<State, STEP_HISTORY> States{};
+		size_t Next = 0;
+
+		State* Find(int time)
+		{
+			const auto it = std::ranges::find(Times, time);
+			return it != Times.end() ? &States[it - Times.begin()] : nullptr;
+		}
+
+		void Store(int time, const State& state)
+		{
+			if (State* known = Find(time))
+			{
+				*known = state;
+				return;
+			}
+			Times[Next] = time;
+			States[Next] = state;
+			Next = (Next + 1) % STEP_HISTORY;
+		}
 	};
 
 	// Missiles in flight are not in the playerstate, and prediction replays every command from the last
-	// snapshot each frame. So the state after each predicted command is kept by its time, and a step starts
-	// from the state after the command the playerstate ends on.
-	static std::array<Q3WeaponFrame, Q3_WEAPON_HISTORY> WeaponHistory{};
-	static int WeaponHistoryIndex = 0;
+	// snapshot each frame. So a step starts from the state after the command the playerstate ends on.
+	static StepHistory<Q3WeaponState> WeaponHistory;
 	static Q3WeaponState WeaponState{};
 	static Q3WeaponEvents WeaponEvents{};
 	static bool WeaponStep = false;
 
-	struct MonkeyFrame
-	{
-		int serverTime;
-		MonkeyState state;
-	};
-
 	// The ball is not in the playerstate either, and is kept the way the missiles are. Any other player moved
 	// here, as a listen server moves them, keeps a ball of its own.
-	static std::array<MonkeyFrame, MONKEY_HISTORY> BallHistory{};
-	static int BallHistoryIndex = 0;
+	static StepHistory<MonkeyState> BallHistory;
 	static MonkeyState Ball{};
 	static std::unordered_map<const playerState_s*, MonkeyState> Balls;
 	static MonkeyState* BallStep = nullptr;
@@ -170,8 +184,8 @@ namespace IW3SR
 
 		if (WeaponStep)
 		{
-			const auto frame = std::ranges::find(WeaponHistory, pm->ps->commandTime, &Q3WeaponFrame::serverTime);
-			WeaponState = frame != WeaponHistory.end() ? frame->state : Q3WeaponState{};
+			const Q3WeaponState* known = WeaponHistory.Find(pm->ps->commandTime);
+			WeaponState = known ? *known : Q3WeaponState{};
 		}
 		const bool predicted = pm->ps == &cgs->predictedPlayerState;
 		BallStep = nullptr;
@@ -180,8 +194,8 @@ namespace IW3SR
 		{
 			if (predicted)
 			{
-				const auto frame = std::ranges::find(BallHistory, pm->ps->commandTime, &MonkeyFrame::serverTime);
-				Ball = frame != BallHistory.end() ? frame->state : MonkeyState{};
+				const MonkeyState* known = BallHistory.Find(pm->ps->commandTime);
+				Ball = known ? *known : MonkeyState{};
 				BallStep = &Ball;
 			}
 			else
@@ -193,28 +207,12 @@ namespace IW3SR
 		PmoveSingle_h(pm);
 
 		if (BallStep && predicted)
-		{
-			const auto frame = std::ranges::find(BallHistory, pm->ps->commandTime, &MonkeyFrame::serverTime);
-			if (frame != BallHistory.end())
-				frame->state = Ball;
-			else
-			{
-				BallHistory[BallHistoryIndex] = { pm->ps->commandTime, Ball };
-				BallHistoryIndex = (BallHistoryIndex + 1) % MONKEY_HISTORY;
-			}
-		}
+			BallHistory.Store(pm->ps->commandTime, Ball);
 		BallStep = nullptr;
 
 		if (WeaponStep)
 		{
-			const auto frame = std::ranges::find(WeaponHistory, pm->ps->commandTime, &Q3WeaponFrame::serverTime);
-			if (frame != WeaponHistory.end())
-				frame->state = WeaponState;
-			else
-			{
-				WeaponHistory[WeaponHistoryIndex] = { pm->ps->commandTime, WeaponState };
-				WeaponHistoryIndex = (WeaponHistoryIndex + 1) % Q3_WEAPON_HISTORY;
-			}
+			WeaponHistory.Store(pm->ps->commandTime, WeaponState);
 			Q3Missiles::Events(WeaponEvents);
 			WeaponEvents.clear();
 		}
@@ -338,10 +336,23 @@ namespace IW3SR
 	}
 
 	// A minigame that moves its players its own way says so in a stat of its own, over the mode they chose.
+	// Asked several times a predicted step, and it only changes with a configstring, so read once a frame.
+	static bool ServerFlag(std::string_view key, int& read, bool& value)
+	{
+		if (read != cls->realtime)
+		{
+			read = cls->realtime;
+			value = GProtocol::SystemInfoValue(key) == "1";
+		}
+		return value;
+	}
+
 	MovementMode PMove::GetMovementMode()
 	{
 		const int movement = statData->stats.data.bytedata[1701]; // sr_movement
-		if (movement && GProtocol::SystemInfoValue("sr_movements") == "1")
+		static int read = -1;
+		static bool enabled = false;
+		if (movement && ServerFlag("sr_movements", read, enabled))
 		{
 			if (movement == 1)
 				return MovementMode::MKW;
@@ -466,15 +477,16 @@ namespace IW3SR
 
 	const Q3WeaponState* PMove::FindWeapons(int commandTime)
 	{
-		const auto frame = std::ranges::find(WeaponHistory, commandTime, &Q3WeaponFrame::serverTime);
-		return frame != WeaponHistory.end() ? &frame->state : nullptr;
+		return WeaponHistory.Find(commandTime);
 	}
 
 	// A Q3 mode on a server that runs its rocket and plasma in pmove.
 	bool PMove::HasQ3Weapons()
 	{
 		const int mode = statData->stats.data.bytedata[1700]; // sr_mode: Q3, Q3CPM, Q3CPMW
-		return mode >= 3 && mode <= 5 && GProtocol::SystemInfoValue("sr_q3weapons") == "1";
+		static int read = -1;
+		static bool enabled = false;
+		return mode >= 3 && mode <= 5 && ServerFlag("sr_q3weapons", read, enabled);
 	}
 
 	bool PMove::IsQ3Cpm()
@@ -488,6 +500,16 @@ namespace IW3SR
 		vec3 org = cgs->predictedPlayerState.origin;
 		org.z += cgs->predictedPlayerState.viewHeightCurrent;
 		return org;
+	}
+
+	// The velocity of whoever is on screen. In a demo the server plays, the player is linked to the camera and
+	// pmove clears a linked player's velocity, so it comes from the snapshots.
+	vec3 PMove::GetVelocity()
+	{
+		const playerState_s& ps = cgs->predictedPlayerState;
+		if (ServerDemo::Get() && !(ps.otherFlags & POF_FOLLOW) && cgs->snap && cgs->nextSnap)
+			return glm::mix(cgs->snap->ps.velocity, cgs->nextSnap->ps.velocity, cgs->frameInterpolation);
+		return ps.velocity;
 	}
 
 	bool PMove::OnGround()

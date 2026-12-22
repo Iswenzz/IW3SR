@@ -87,7 +87,7 @@ namespace IW3SR::Addons
 		if (onGround)
 			GroundTime += UI::DeltaTime() * 1000.0f;
 
-		Value = glm::length(vec2(pmove->ps->velocity));
+		Value = glm::length(vec2(PMove::GetVelocity()));
 		BufferValues.Add(Value);
 		BufferAverages.Add(Average);
 
@@ -123,12 +123,12 @@ namespace IW3SR::Addons
 
 	void Velocity::OnRender()
 	{
-		if (!pmove || !pmove->ps)
+		if (!cgs)
 			return;
 
 		Compute();
 
-		if (KeyReset.IsPressed())
+		if (KeyReset.IsPressed() && !IsTyping())
 			Reset();
 
 		VelocityText.Value = std::to_string(Value);

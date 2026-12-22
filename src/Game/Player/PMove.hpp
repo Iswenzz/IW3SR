@@ -52,6 +52,7 @@ namespace IW3SR
 		static bool IsQ3Cpm();
 		static const Q3WeaponState* FindWeapons(int commandTime);
 		static vec3 GetEyePos();
+		static vec3 GetVelocity();
 
 		static bool OnGround();
 	};

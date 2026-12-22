@@ -1,5 +1,7 @@
 #include "PmoveHud.hpp"
 
+#include "Game/System/Timestep.hpp"
+
 #include "Game/Player/Movements/CoD4.hpp"
 #include "Game/System/Demo.hpp"
 #include "Game/System/Protocol.hpp"
@@ -41,6 +43,11 @@ namespace IW3SR::Addons
 		if (!pmove || (!pmove->ps && !following))
 			return false;
 
+		// Neither the ball nor the kart moves by accelerating towards a wish direction.
+		const MovementMode mode = PMove::GetMovementMode();
+		if (mode == MovementMode::SMB || mode == MovementMode::MKW)
+			return false;
+
 		ps = following ? cgs->predictedPlayerState : *pmove->ps;
 		pm = *pmove;
 		pm.ps = &ps;
@@ -59,7 +66,8 @@ namespace IW3SR::Addons
 		slick_gravity = 0;
 
 		const int fps = demo ? demo->FPS : local ? Demo::FPS() : 0;
-		pml.frametime = static_cast<float>(fps > 0 ? 1000 / fps : cgs->frametime) / 1000.f;
+		const int step = fps > 0 ? 1000 / fps : Timestep::Active() ? 1000 / Timestep::MovementFps() : cgs->frametime;
+		pml.frametime = static_cast<float>(step) / 1000.f;
 		pml.previous_velocity = pm.ps->velocity;
 		Math::AngleVectors(pm.ps->viewangles, pml.forward, pml.right, pml.up);
 
@@ -103,8 +111,7 @@ namespace IW3SR::Addons
 	// and the keys with the demo's state.
 	void PmoveHud::ApplyDemo()
 	{
-		if (!(ps.otherFlags & POF_FOLLOW) && cgs->snap && cgs->nextSnap)
-			ps.velocity = glm::mix(cgs->snap->ps.velocity, cgs->nextSnap->ps.velocity, cgs->frameInterpolation);
+		ps.velocity = PMove::GetVelocity();
 
 		pm.cmd.forwardmove = static_cast<char>(demo->ForwardMove);
 		pm.cmd.rightmove = static_cast<char>(demo->RightMove);

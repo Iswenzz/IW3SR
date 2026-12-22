@@ -433,7 +433,9 @@ namespace IW3SR
 	// of jumping. So both passes run once the frame's time is credited, and only if it makes a command.
 	void Timestep::ExecuteCommands(int localClientNum, int controllerIndex)
 	{
-		if (!Active())
+		// The movement clock stands still while nothing draws the view (a fullscreen menu, the wait for the next
+		// map), and its answer would then hold every command back.
+		if (!Active() || !Vanilla.Started || std::abs(cls->realtime - Vanilla.Time) > MaxDrift)
 		{
 			Deferred = false;
 			Cbuf_ExecuteInternal_h(localClientNum, controllerIndex);
@@ -894,7 +896,7 @@ namespace IW3SR
 	int Timestep::RenderFps()
 	{
 		const int cap = MaxFps ? MaxFps->current.integer : 0;
-		if (cap <= 0 || !Enabled || !Enabled->current.enabled)
+		if (cap <= 0 || !MovementFps() || !Enabled || !Enabled->current.enabled)
 			return MovementFps();
 		return cap;
 	}
