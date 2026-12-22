@@ -238,12 +238,27 @@ namespace IW3SR
 		Tasks.Submit();
 		GVR::BeforeOverlay();
 		Renderer::Frame();
+		SaveSettings();
 		Input::Reset();
 		Console::Frame();
 		GVR::AfterOverlay();
 
 		IDirect3DDevice9_EndScene_h(device);
 		GVR::Submit();
+	}
+
+	// Once the menu closes, rather than only with the renderer, so a crash loses nothing the player set.
+	void GRenderer::SaveSettings()
+	{
+		static bool wasOpen = false;
+		const bool closed = wasOpen && !UI::Open;
+		wasOpen = UI::Open;
+
+		if (closed && UI::Active)
+		{
+			Modules::Save();
+			UI::Save();
+		}
 	}
 
 	HRESULT GRenderer::Reset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* pPresentationParameters)

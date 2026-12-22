@@ -36,6 +36,6 @@ namespace IW3SR::Addons
 		int PreviousDraw = 0;
 
 		SERIALIZE_POLY(Lagometer, Module, ColorSnap, ColorSnapDelay, ColorSnapFlag, ColorSnapFlagDrop, ColorPing,
-			ShowSnap, ShowSnapFlag, ShowPing, Graph)
+			ShowSnap, ShowSnapFlag, ShowPing, Graph, PreviousDraw)
 	};
 }

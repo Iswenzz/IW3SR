@@ -149,6 +149,14 @@ namespace IW3SR
 		dvar_modifiedFlags |= dvar->flags;
 	}
 
+	void Dvar::SetInt(dvar_s* dvar, int value)
+	{
+		dvar->current.integer = value;
+		dvar->latched.integer = value;
+		dvar->modified = true;
+		dvar_modifiedFlags |= dvar->flags;
+	}
+
 	// SetBool's counterpart for a slider writing the value in place.
 	void Dvar::SetFloat(dvar_s* dvar, float value)
 	{

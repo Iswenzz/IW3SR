@@ -27,13 +27,16 @@ namespace IW3SR::Addons
 
 	void Lagometer::Initialize()
 	{
-		PreviousDraw = Dvar::Get<int>("cg_drawLagometer");
+		// Saved with the module: a crash leaves our 0 in the config, and it must not be taken for the player's.
+		if (const int draw = Dvar::Get<int>("cg_drawLagometer"))
+			PreviousDraw = draw;
 		Dvar::Set("cg_drawLagometer", 0);
 	}
 
 	void Lagometer::Release()
 	{
 		Dvar::Set("cg_drawLagometer", PreviousDraw);
+		PreviousDraw = 0;
 	}
 
 	void Lagometer::Menu()

@@ -50,16 +50,14 @@ namespace IW3SR::Addons
 
 		ImGui::Property("Timestep");
 		if (ImGui::Switch("##sr_timestep", &timestep->current.enabled))
-			timestep->latched.enabled = timestep->current.enabled;
+			Dvar::SetBool(timestep, timestep->current.enabled);
 
 		ImGui::Tooltip("Step movement at com_maxfps instead of at the frame rate.");
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(-FLT_MIN);
 
 		if (ImGui::SliderInt("##sr_maxfps", &maxfps->current.integer, 60, 1000, "%d fps", ImGuiSliderFlags_AlwaysClamp))
-		{
-			maxfps->latched.integer = maxfps->current.integer;
-		}
+			Dvar::SetInt(maxfps, maxfps->current.integer);
 		ImGui::Tooltip("Frame rate cap, separate from the movement rate.");
 	}
 
