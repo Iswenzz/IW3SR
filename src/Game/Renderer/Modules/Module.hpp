@@ -10,6 +10,7 @@ namespace IW3SR
 		std::string Name;
 		std::string Group;
 		bool IsEnabled = false;
+		bool RunsLast = false;
 
 		Module() = default;
 		Module(const std::string& id, const std::string& group, const std::string& name);
@@ -18,6 +19,8 @@ namespace IW3SR
 		virtual void Initialize();
 		virtual void Release();
 		virtual void Menu();
+
+		static bool IsTyping();
 
 		virtual void OnConnect(EventClientConnect& event);
 		virtual void OnDisconnect(EventClientDisconnect& event);

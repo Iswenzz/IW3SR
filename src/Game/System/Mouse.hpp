@@ -21,7 +21,7 @@ namespace IW3SR
 		static void InputFrame();
 
 		static RawInput Process(uintptr_t rawInput);
-		static bool IsLooking();
+
 
 	private:
 		static inline dvar_s* RawInputDvar = nullptr;

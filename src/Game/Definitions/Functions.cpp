@@ -33,6 +33,9 @@ namespace IW3SR
 		Com_ClientDObjClearAllSkel = 0x500F70;
 
 	Function<void(int localClientNum)>
+		Key_ClearStates = Signature(0x468500);
+
+	Function<void(int localClientNum)>
 		CL_ClearState = ASM_LOAD(CL_ClearState);
 
 	Function<void()>
@@ -219,8 +222,6 @@ namespace IW3SR
 		const vec3& end, int pass_entity_num, int content_mask)>
 		PM_PlayerTrace = ASM_LOAD(PM_PlayerTrace);
 
-	Function<void(const vec3& normal, const vec3& velIn, vec3& velOut)>
-		PM_ProjectVelocity = ASM_LOAD(PM_ProjectVelocity);
 
 	Function<void(pmove_t* pm, pml_t* pml)>
 		PM_Weapon = ASM_LOAD(PM_Weapon);
@@ -864,22 +865,6 @@ namespace IW3SR
 		a.ret();
 	}
 
-	ASM_FUNCTION(PM_ProjectVelocity)
-	{
-		a.push(x86::ebp);
-		a.mov(x86::ebp, x86::esp);
-		a.pushad();
-
-		a.mov(x86::edi, x86::dword_ptr(x86::ebp, 0x10)); // normal
-		a.mov(x86::esi, x86::dword_ptr(x86::ebp, 0x0C)); // velIn
-		a.push(x86::dword_ptr(x86::ebp, 0x08));			 // velOut
-		a.call(0x40E330);
-		a.add(x86::esp, 0x04);
-
-		a.popad();
-		a.pop(x86::ebp);
-		a.ret();
-	}
 
 	// Draws one view's scene into the scene target, with the view in eax.
 	ASM_FUNCTION(CG_UpdateViewModelPose)

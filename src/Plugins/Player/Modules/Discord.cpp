@@ -75,12 +75,12 @@ namespace IW3SR::Addons
 			return;
 
 		// Answering ends the request, so the frame that does it draws nothing.
-		if (KeyAccept.IsPressed())
+		if (KeyAccept.IsPressed() && !IsTyping())
 		{
 			GDiscord::Respond(true);
 			return;
 		}
-		if (KeyDeny.IsPressed())
+		if (KeyDeny.IsPressed() && !IsTyping())
 		{
 			GDiscord::Respond(false);
 			return;

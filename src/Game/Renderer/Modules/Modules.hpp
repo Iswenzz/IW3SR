@@ -25,6 +25,7 @@ namespace IW3SR
 		}
 
 		static void Remove(const std::string& id);
+		static void Save();
 		static void Deserialize();
 		static void Serialize();
 		static void Dispatch(Event& event);

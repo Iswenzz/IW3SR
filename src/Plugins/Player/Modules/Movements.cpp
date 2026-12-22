@@ -114,10 +114,11 @@ namespace IW3SR::Addons
 
 	void Movements::Bhop(playerState_s* ps, usercmd_s* cmd)
 	{
-		if (!UseBhop || !KeyBhop.IsDown())
+		const bool hopping = UseBhop && KeyBhop.IsDown() && !IsTyping();
+		if (!hopping)
 			BhopFromCrouch = false;
 
-		if (UseBhop && KeyBhop.IsDown())
+		if (hopping)
 		{
 			bool inMantle = ps->pm_flags & PMF_MANTLE;
 			bool inLadder = ps->pm_flags & PMF_LADDER;
@@ -167,7 +168,7 @@ namespace IW3SR::Addons
 		if (!UseTurnBind)
 			return;
 
-		if (!KeyTurnLeft.IsDown() && !KeyTurnRight.IsDown())
+		if ((!KeyTurnLeft.IsDown() && !KeyTurnRight.IsDown()) || IsTyping())
 			return;
 
 		static const auto cl_yawspeed = Dvar::Find("cl_yawspeed");
@@ -186,7 +187,7 @@ namespace IW3SR::Addons
 
 	void Movements::OnRender()
 	{
-		if (UseBhopToggle && KeyBhopToggle.IsPressed())
+		if (UseBhopToggle && KeyBhopToggle.IsPressed() && !IsTyping())
 			BhopToggled = !BhopToggled;
 
 		if (BhopToggled)

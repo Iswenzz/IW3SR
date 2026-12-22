@@ -13,6 +13,16 @@ namespace IW3SR
 	void Module::Release() { }
 	void Module::Menu() { }
 
+	// Raw input reports every key, whatever the player is typing into.
+	bool Module::IsTyping()
+	{
+		constexpr int KeyCatchConsole = 0x1;
+		constexpr int KeyCatchMessage = 0x20;
+
+		return (client_ui->keyCatchers & (KeyCatchConsole | KeyCatchMessage))
+			|| (UI::Open && ImGui::GetIO().WantTextInput);
+	}
+
 	void Module::OnConnect(EventClientConnect& event) { }
 	void Module::OnDisconnect(EventClientDisconnect& event) { }
 	void Module::OnSpawn(EventClientSpawn& event) { }

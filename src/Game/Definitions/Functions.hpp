@@ -32,6 +32,9 @@ namespace IW3SR
 	extern Function<void(int localClientNum, const char* text)>
 		Cbuf_AddText;
 
+	extern Function<void(int localClientNum)>
+		Key_ClearStates;
+
 	extern Function<void()>
 		Com_ClientDObjClearAllSkel;
 
@@ -237,8 +240,6 @@ namespace IW3SR
 	API extern Function<int(int entityNum, const vec3& origin, const char* alias)>
 		CG_PlaySoundAliasByName;
 
-	API extern Function<void(const vec3& normal, const vec3& velIn, vec3& velOut)>
-		PM_ProjectVelocity;
 
 	API extern Function<void(pmove_t* pm, pml_t* pml, bool gravity)>
 		PM_StepSlideMove;
@@ -370,7 +371,7 @@ namespace IW3SR
 	ASM_FUNCTION(FX_SpawnOrientedEffect);
 	ASM_FUNCTION(CG_PlaySoundAliasByName);
 	ASM_FUNCTION(FX_ThroughWithEffect);
-	ASM_FUNCTION(PM_ProjectVelocity);
+
 	ASM_FUNCTION(RB_BeginSurface);
 	ASM_FUNCTION(RB_Draw3DInternal);
 	ASM_FUNCTION(R_AddCmdDrawText);

@@ -145,10 +145,6 @@ namespace IW3SR
 		return RawInput::Consumed;
 	}
 
-	bool GMouse::IsLooking()
-	{
-		return Looking;
-	}
 
 	// CL_MouseEvent already picks between view movement and a menu pointer every frame and leaves
 	// the answer in g_wv.recenterMouse. Reading it back keeps the scoreboard, the quick message
@@ -177,6 +173,14 @@ namespace IW3SR
 		{
 			s_wmv->mouseInitialized = EngineInitialized;
 			return;
+		}
+
+		// The overlay keeps every release to itself, so what is held now would stay held in the game. A button
+		// message with no button down lets go of the mouse's, and only counts while the engine reads the mouse.
+		if (const HWND hwnd = reinterpret_cast<HWND>(Window::Handle); hwnd && cls)
+		{
+			MainWndProc_h(hwnd, WM_LBUTTONUP, 0, 0);
+			Key_ClearStates(0);
 		}
 
 		EngineInitialized = s_wmv->mouseInitialized;

@@ -16,6 +16,13 @@ namespace IW3SR
 		Entries.erase(it);
 	}
 
+	void Modules::Save()
+	{
+		for (const auto& [id, entry] : Entries)
+			entry->Serialize(Serialized[id]);
+		Serialize();
+	}
+
 	void Modules::Deserialize()
 	{
 		Environment::Load(Serialized, "modules.json");
@@ -28,7 +35,9 @@ namespace IW3SR
 
 	void Modules::Dispatch(Event& event)
 	{
-		for (const auto& [_, entry] : Entries)
-			entry->OnEvent(event);
+		for (const bool last : { false, true })
+			for (const auto& [_, entry] : Entries)
+				if (entry->RunsLast == last)
+					entry->OnEvent(event);
 	}
 }
