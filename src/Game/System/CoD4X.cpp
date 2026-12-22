@@ -52,7 +52,6 @@ namespace IW3SR
 		COD4X_BASE = reinterpret_cast<uintptr_t>(mod);
 		COD4X_VERSION = ReadVersion();
 
-		Crash::Patch(COD4X_BASE);
 		TightenFrameLimiter();
 		GPMem::RaiseCoD4X();
 	}
