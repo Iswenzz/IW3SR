@@ -18,6 +18,9 @@ namespace IW3SR::Addons
 		void Menu() override;
 		void OnRender() override;
 
+	private:
+		static std::string PageURL(std::string url);
+
 		SERIALIZE_POLY(CEF, Module, Interactive)
 	};
 }

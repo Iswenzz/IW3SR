@@ -4,9 +4,22 @@ namespace IW3SR::Addons
 {
 	CEF::CEF() : Module("sr.player.cef", "Player", "Browser") { }
 
+	// The server picks the page, so nothing that could open a file or run a script of its own.
+	std::string CEF::PageURL(std::string url)
+	{
+		std::string lower = url;
+		std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+		if (lower.starts_with("https://") || lower.starts_with("http://"))
+			return url;
+		if (url.empty() || lower.starts_with("about:") || lower.contains("://"))
+			return "about:blank";
+		return "http://" + url;
+	}
+
 	void CEF::Initialize()
 	{
-		Instance = Browser::Add("browser", Dvar::Get<char*>("cef_url"), { 20, 20 }, { 500, 300 });
+		Instance = Browser::Add("browser", PageURL(Dvar::Get<char*>("cef_url")), { 20, 20 }, { 500, 300 });
 		Instance->Window->Name = "Browser";
 		Instance->Window->Open = Interactive;
 	}
@@ -51,7 +64,7 @@ namespace IW3SR::Addons
 			if (Instance->Open)
 			{
 				if (cef_url->current.string != prevUrl)
-					Browser::SetURL(Instance, cef_url->current.string);
+					Browser::SetURL(Instance, PageURL(cef_url->current.string));
 				if (hasTexture != prevHasTexture)
 					GRenderer::UpdateMaterials();
 			}
