@@ -1,6 +1,7 @@
 #include "Assets.hpp"
 
 #include "Game/Renderer/Portal/Portal.hpp"
+#include "Game/Renderer/Water/Water.hpp"
 #include "Game/Renderer/Renderer.hpp"
 #include "Game/System/Dvar.hpp"
 #include "Game/System/Zones.hpp"
@@ -90,6 +91,7 @@ namespace IW3SR
 		const bool ignore = !IgnoreMissingZones || IgnoreMissingZones->current.enabled;
 
 		GPortal::Shutdown();
+		GWater::Shutdown();
 		GRenderer::ReleaseMaterials();
 
 		if (!zoneInfo)

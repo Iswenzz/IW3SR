@@ -108,7 +108,9 @@ namespace IW3SR
 
 		// With r_smp_backend the render thread is often still inside the last frame's scene here,
 		// which Ready reads as busy: skipped, that one frame went unmirrored and the water flickered.
-		if ((!Surfaces.empty() || StockApplied) && Threaded && Threaded->current.enabled && dx && dx->device
+		// Only where there is something to draw or put back: the wait costs the two threads their overlap.
+		const bool wanted = (Enabled && Enabled->current.enabled) || (Realistic && Realistic->current.enabled);
+		if (((wanted && !Surfaces.empty()) || StockApplied) && Threaded && Threaded->current.enabled && dx && dx->device
 			&& !dx->deviceLost)
 			R_SyncRenderThread();
 		const bool ready = Ready();
