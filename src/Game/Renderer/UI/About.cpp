@@ -32,9 +32,22 @@ namespace IW3SR::UC
 		return version;
 	}
 
+	// The renderer starts again with every map; once a run is enough to ask.
 	void About::Initialize()
 	{
-		CheckUpdate();
+		static bool checked = false;
+		if (!checked)
+			CheckUpdate();
+		checked = true;
+	}
+
+	// A path as the updater script takes it: the script is read as UTF-8, with '%' its escape.
+	static std::string ScriptPath(const std::filesystem::path& path)
+	{
+		std::string text;
+		for (const char8_t c : path.u8string())
+			text.append(c == u8'%' ? 2 : 1, static_cast<char>(c));
+		return text;
 	}
 
 	void About::CheckUpdate()
@@ -89,13 +102,13 @@ namespace IW3SR::UC
 		if (!UpdateAvailable || Downloading || Extracting)
 			return;
 
-		std::filesystem::path tempDir = std::filesystem::temp_directory_path() / "IW3SR";
-		std::string zipPath = (tempDir / "IW3SR.zip").string();
-		std::string filesDir = (tempDir / "files").string();
-		std::string scriptPath = (tempDir / "updater.bat").string();
-		std::string gameDir = Environment::Path(Directory::Base).string();
-
 		std::error_code ec;
+		const std::filesystem::path tempDir = std::filesystem::temp_directory_path(ec) / "IW3SR";
+		const std::filesystem::path zipPath = tempDir / "IW3SR.zip";
+		const std::filesystem::path filesDir = tempDir / "files";
+		const std::filesystem::path scriptPath = tempDir / "updater.bat";
+		const std::filesystem::path gameDir = Environment::Path(Directory::Base);
+
 		std::filesystem::remove_all(filesDir, ec);
 		std::filesystem::create_directories(tempDir, ec);
 		std::filesystem::create_directories(filesDir, ec);
@@ -146,8 +159,12 @@ namespace IW3SR::UC
 				std::error_code ec;
 				std::filesystem::remove(zipPath, ec);
 
-				std::string script =
+				const std::string files = ScriptPath(filesDir);
+				const std::string game = ScriptPath(gameDir);
+
+				const std::string script =
 					"@echo off\n"
+					"chcp 65001 > nul\n"
 					"title IW3SR\n"
 					"echo Waiting for game to close...\n"
 					"timeout /t 2 /nobreak > nul\n"
@@ -158,14 +175,20 @@ namespace IW3SR::UC
 					"    goto waitloop\n"
 					")\n"
 					"echo Copying files...\n"
-					"xcopy /E /Y /I \"" + filesDir + "\" \"" + gameDir + "\"\n"
-					"timeout /t 1 /nobreak > nul\n"
+					"xcopy /E /Y /I \"" + files + "\" \"" + game + "\"\n"
+					"if errorlevel 1 (\n"
+					"    echo.\n"
+					"    echo The update could not be copied into the game folder. The new files are in:\n"
+					"    echo \"" + files + "\"\n"
+					"    pause\n"
+					"    goto launch\n"
+					")\n"
 					"echo Cleaning up...\n"
-					"rmdir /S /Q \"" + filesDir + "\"\n"
-					"timeout /t 1 /nobreak > nul\n"
+					"rmdir /S /Q \"" + files + "\"\n"
+					":launch\n"
 					"echo Launching game...\n"
 					"timeout /t 2 /nobreak > nul\n"
-					"start \"\" \"" + gameDir + "\\iw3mp.exe\"\n"
+					"start \"\" /D \"" + game + "\" \"" + game + "\\iw3mp.exe\"\n"
 					"exit\n";
 
 				{
@@ -174,15 +197,24 @@ namespace IW3SR::UC
 						return fail("Could not write the updater script.");
 
 					file << script;
+					if (!file.flush())
+						return fail("Could not write the updater script.");
 				}
 
 				GRenderer::Tasks.Add(
 					[scriptPath]()
 					{
 						Extracting = false;
-						StatusMessage = "Launching updater...";
+						const auto result = reinterpret_cast<INT_PTR>(
+							ShellExecuteW(nullptr, L"open", scriptPath.c_str(), nullptr, nullptr, SW_SHOW));
 
-						ShellExecute(nullptr, "open", scriptPath.c_str(), nullptr, nullptr, SW_SHOW);
+						// Anything up to 32 is an error, and the game has no reason to close for one.
+						if (result <= 32)
+						{
+							StatusMessage = "Could not start the updater.";
+							return;
+						}
+						StatusMessage = "Launching updater...";
 						GSystem::ExitRequested = true;
 					});
 			});
