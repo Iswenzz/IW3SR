@@ -9,6 +9,9 @@ namespace IW3SR
 	// Netchan command the reliable stream expects in front of a download subcommand.
 	constexpr int32_t ClcDownload = 5;
 
+	// Runs what Complete queued from inside the engine's own frame. Does nothing when typed.
+	constexpr std::string_view CompleteCommand = "sr_download_complete";
+
 	// The download progress menu reads these globals and not the matching fields in cls. Retail's
 	// CL_BeginDownload (0x46AB00) is what fills them, and the takeover below is what skips it.
 	constexpr uintptr_t DownloadNameAddress = 0x14B8C3C;
@@ -248,6 +251,7 @@ namespace IW3SR
 	{
 		Reset();
 		Dropped = false;
+		Completed = false;
 	}
 
 	void GDownload::SetTransport(const DownloadTransport& transport)
@@ -297,9 +301,39 @@ namespace IW3SR
 		if (name.starts_with("//"))
 			return false;
 
-		// Both names legitimately contain ':' and a leading separator - one is an absolute OS path,
-		// the other a URL - so only traversal is worth refusing here.
+		// The remote name may be a URL, so only traversal is worth refusing here.
 		return !name.contains("updates") && !name.contains("cod4update") && !name.contains("..");
+	}
+
+	// Mods and maps are all a server has to send, so nothing else can be written: not a config, a DLL or a demo.
+	// The engine passes the absolute path it built itself, everything else is relative to the game folder.
+	bool GDownload::IsLocalAllowed(std::string_view path)
+	{
+		if (!IsPathAllowed(path))
+			return false;
+
+		std::string name = NormalisePath(path);
+
+		for (const char* folder : { "fs_homepath", "fs_basepath" })
+		{
+			const auto dvar = Dvar::Find(folder);
+			if (!dvar || !dvar->current.string || !*dvar->current.string)
+				continue;
+
+			const std::string root = NormalisePath(dvar->current.string) + "/";
+			if (name.starts_with(root))
+			{
+				name.erase(0, root.size());
+				break;
+			}
+		}
+		if (name.contains(':') || name.contains('@'))
+			return false;
+		if (name.ends_with(".tmp"))
+			name.erase(name.size() - 4);
+
+		return (name.starts_with("mods/") || name.starts_with("usermaps/"))
+			&& (name.ends_with(".iwd") || name.ends_with(".ff"));
 	}
 
 	// The svc_download path, which the redirect hook above never sees. Retail's CL_BeginDownload is
@@ -313,13 +347,8 @@ namespace IW3SR
 		if (!localName || !remoteName)
 			return 0;
 
-		if (!IsPathAllowed(localName) || !IsPathAllowed(remoteName))
-		{
-			Com_PrintMessage(CON_CHANNEL_ERROR,
-				std::format("^1Refused '{}': a server may not write into the update directories.\n", localName).c_str(),
-				0);
+		if (!Accept(localName, remoteName))
 			return 0;
-		}
 
 		if (!Takeover())
 			return 1;
@@ -388,6 +417,13 @@ namespace IW3SR
 			Cancel();
 			return true;
 		}
+		if (command.starts_with(CompleteCommand))
+		{
+			if (Completed && Transport.Complete)
+				Transport.Complete();
+			Completed = false;
+			return true;
+		}
 		return false;
 	}
 
@@ -447,23 +483,32 @@ namespace IW3SR
 		// FileInit normally arrives first and settles this; the redirect's own figure is the fallback.
 		if (Size < 1)
 			Size = length;
+		if (Size < 1 || Size > DownloadSizeMax)
+		{
+			Abort(std::format("The server sent an invalid download size of {}.", Size));
+			return;
+		}
 
-		StartWeb(url);
+		StartWeb(url, Count);
 	}
 
-	void GDownload::StartWeb(const std::string& url)
+	// The first offset bytes of the temp file are segments of an interrupted attempt that still verify.
+	void GDownload::StartWeb(const std::string& url, int offset)
 	{
 		// The transfer owns the temp file from here, so the segment writer has to let go of it first.
 		if (Output.is_open())
 			Output.close();
 
 		const auto transfer = std::make_shared<WebTransfer>();
+		transfer->Url = url;
+		transfer->Offset = offset;
+		transfer->Count = offset;
 
 		// Both buffers exist to keep the per chunk costs off a file this size: without them curl hands
 		// over 16K at a time and every one of those becomes its own write.
 		// MSVC's filebuf ignores setbuf until it has a FILE, so the buffer goes in after the open.
 		transfer->Buffer.resize(DownloadWebBufferSize);
-		transfer->File.open(Resolve(TempName), std::ios::binary | std::ios::trunc);
+		transfer->File.open(Resolve(TempName), std::ios::binary | (offset ? std::ios::app : std::ios::trunc));
 
 		if (!transfer->File)
 		{
@@ -488,10 +533,15 @@ namespace IW3SR
 		request.LowSpeedLimitBytes = 512;
 		request.LowSpeedTimeSeconds = 30;
 		request.BufferSizeBytes = DownloadWebBufferSize;
+		if (offset)
+			request.Headers["Range"] = std::format("bytes={}-", offset);
 
-		request.OnData = [transfer](const char* data, size_t size)
+		request.OnData = [transfer, limit = static_cast<int64_t>(Size)](const char* data, size_t size)
 		{
 			if (transfer->Cancel.load())
+				return false;
+			// A host that sends more than the file has the wrong file, and could fill the disk.
+			if (transfer->Count.load() + static_cast<int64_t>(size) > limit)
 				return false;
 
 			transfer->File.write(data, static_cast<std::streamsize>(size));
@@ -531,18 +581,26 @@ namespace IW3SR
 	{
 		const std::string localName = LocalName;
 		const std::string reason = Web->Error;
+		const std::string url = Web->Url;
+		const int offset = Web->Offset;
 
+		// A host without range support answers a resume with the whole file, which the size limit stops.
+		if (Web->Result.load() < 0 && offset)
+		{
+			StartWeb(url, 0);
+			return;
+		}
 		if (Web->Result.load() < 0)
 		{
 			RefuseWeb(DownloadRequest::WebFailed, std::format("The HTTP download of {} failed: {}.", localName,
 				reason.empty() ? "unknown error" : reason));
 			return;
 		}
-		// A redirect host serving a file that no longer matches the server's is the case this catches,
 		// Stopped here rather than at the end: everything below reads the file back off the disk, and
 		// counting that as transfer time is what made the first rate this printed too low to believe.
 		const auto arrived = std::chrono::steady_clock::now();
 
+		// A redirect host serving a file that no longer matches the server's is the case this catches,
 		// and the answer for it is its own subcommand so the server can warn its owner about the two.
 		if (Checksums.length > 0 && !VerifyFinal())
 		{
@@ -572,7 +630,7 @@ namespace IW3SR
 
 		Com_PrintMessage(CON_CHANNEL_CLIENT,
 			std::format("Download of {} finished, {} bytes in {:.2f}s ({:.1f} MB/s), checksum {:.2f}s.\n", localName,
-				Size, seconds, Size / seconds / (1024.0 * 1024.0), checked)
+				Size - offset, seconds, (Size - offset) / seconds / (1024.0 * 1024.0), checked)
 				.c_str(),
 			0);
 
@@ -611,11 +669,13 @@ namespace IW3SR
 	// not one to keep talking to.
 	bool GDownload::Accept(const std::string& localName, const std::string& remoteName)
 	{
-		if (IsPathAllowed(localName) && IsPathAllowed(remoteName))
+		if (IsLocalAllowed(localName) && IsPathAllowed(remoteName))
 			return true;
 
 		Com_PrintMessage(CON_CHANNEL_ERROR,
-			std::format("^1The server tried to push '{}' as an autoupdate file. Refusing.\n", localName).c_str(), 0);
+			std::format("^1The server tried to push '{}', which is not a mod or map file. Refusing.\n", localName)
+				.c_str(),
+			0);
 
 		Reset();
 
@@ -733,10 +793,10 @@ namespace IW3SR
 	{
 		Reset();
 
-		if (Transport.Complete)
-			Transport.Complete();
-		else
-			Log::WriteLine(Channel::Warning, "Downloads finished with no way to hand the client back to the engine.");
+		// The engine restarts its file system here, which can raise a Com_Error: queued for the same reason
+		// as the disconnect in Frame.
+		Completed = true;
+		Cbuf_AddText(0, std::format("{}\n", CompleteCommand).c_str());
 	}
 
 	void GDownload::Finish()
@@ -872,11 +932,7 @@ namespace IW3SR
 			Abort(std::format("Requested {} but the server offered {}.", LocalName, qpath));
 			return;
 		}
-		if (!IsPathAllowed(qpath))
-		{
-			Abort(std::format("The server tried to push '{}' as an autoupdate file.", qpath));
-			return;
-		}
+
 		// One CRC per segment and no more: a longer file would run the per segment lookup off the end.
 		if (Checksums.length < 1 || Checksums.length > DownloadSizeMax)
 		{

@@ -77,6 +77,8 @@ namespace IW3SR
 		std::atomic<int64_t> Count = 0;
 		std::atomic<bool> Cancel = false;
 		std::string Error;
+		std::string Url;
+		int Offset = 0;
 
 		// Declared ahead of the stream so it is still there when the stream flushes on the way out.
 		std::vector<char> Buffer;
@@ -97,6 +99,7 @@ namespace IW3SR
 		static int Rate(int count, int elapsed);
 
 		static bool IsPathAllowed(std::string_view path);
+		static bool IsLocalAllowed(std::string_view path);
 		static int BeginDownload(const char* localName, const char* remoteName);
 		static int AllowBegin(const char* localName, const char* remoteName);
 
@@ -118,7 +121,7 @@ namespace IW3SR
 		static void Finish();
 		static void Abort(const std::string& reason);
 		static void ParseWeb(const uint8_t* data, int size);
-		static void StartWeb(const std::string& url);
+		static void StartWeb(const std::string& url, int offset);
 		static void FinishWeb();
 		static void RefuseWeb(DownloadRequest answer, const std::string& reason);
 		static void Reset();
@@ -160,6 +163,7 @@ namespace IW3SR
 		static inline int Restarts = 0;
 		static inline bool CacheEof = false;
 		static inline bool Dropped = false;
+		static inline bool Completed = false;
 
 		// Null unless a transfer is in flight. The pool thread keeps its own reference, so dropping
 		// this one is all a cancel has to do.
