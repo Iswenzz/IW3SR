@@ -560,7 +560,8 @@ namespace IW3SR
 	// Voice_Init has made a new one. The sample is left as DSound_NewSample leaves a fresh one.
 	bool GVoice::UseStereoBuffer(int talker, dsound_sample_t* sample)
 	{
-		if (sample->DSB && sample->DSB == StereoBuffers[talker])
+		// The format too: after snd_restart a new mono buffer can sit at the old one's address.
+		if (sample->DSB && sample->DSB == StereoBuffers[talker] && sample->channels == PlaybackChannels)
 			return true;
 
 		IDirectSound* device = *DirectSound;
