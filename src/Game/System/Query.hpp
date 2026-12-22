@@ -84,9 +84,9 @@ namespace IW3SR
 		static std::vector<uint8_t> BuildInfoRequest(uint32_t challenge);
 		static A2SResult Parse(std::span<const uint8_t> packet, A2SInfo& info, uint32_t& challenge);
 
-		static bool Query(const netadr_t& address, int timeoutMs, A2SInfo& info, int& ping);
-		static std::vector<A2SReply> QueryMany(std::span<const netadr_t> addresses, int timeoutMs);
-
-		static void Apply(serverInfo_t& server, const A2SInfo& info, int ping);
+		static bool Query(const netadr_t& address, int timeoutMs, const std::atomic<bool>& abort, A2SInfo& info,
+			int& ping);
+		static std::vector<A2SReply> QueryMany(std::span<const netadr_t> addresses, int timeoutMs,
+			const std::atomic<bool>& abort);
 	};
 }

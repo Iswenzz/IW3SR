@@ -171,7 +171,7 @@ namespace IW3SR
 	}
 
 	// Connects with a deadline instead of the several seconds Winsock spends on a dead host.
-	NetSocket Net::ConnectTcp(const NetEndpoint& endpoint, int timeoutMs)
+	NetSocket Net::ConnectTcp(const NetEndpoint& endpoint, int timeoutMs, const std::atomic<bool>& abort)
 	{
 		netadr_t address = {};
 		if (!Resolve(endpoint, address))
@@ -195,7 +195,12 @@ namespace IW3SR
 			int error = 0;
 			int size = sizeof(error);
 
-			connected = Wait(static_cast<NetSocket>(handle), timeoutMs, true)
+			const int start = Milliseconds();
+			bool ready = false;
+			while (!ready && !abort && Milliseconds() - start < timeoutMs)
+				ready = Wait(static_cast<NetSocket>(handle), NetSlice, true);
+
+			connected = ready
 				&& getsockopt(handle, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &size) == 0 && error == 0;
 		}
 		if (!connected)

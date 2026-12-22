@@ -6,12 +6,11 @@
 
 namespace IW3SR
 {
-	// One entry of sr_masterservers. A leading '*' marks a master whose commands the client executes.
+	// One entry of sr_masterservers.
 	struct MasterServer
 	{
 		std::string Host;
 		uint16_t Port = 0;
-		bool Authoritative = false;
 	};
 
 	struct MasterEntry
@@ -37,9 +36,7 @@ namespace IW3SR
 		static bool Command(const std::string& command);
 
 		static std::vector<MasterServer> Servers();
-		static std::vector<MasterEntry> Entries();
-		static bool IsAuthoritative(const netadr_t& address);
-		static bool IsBusy();
+
 		static void Publish();
 
 		static bool Refresh(const std::string& keywords, bool demo, bool query = true);
@@ -61,7 +58,7 @@ namespace IW3SR
 		static inline bool Listing = false;
 
 		static inline std::mutex Mutex;
-		static inline std::vector<netadr_t> Authorities;
+
 		static inline std::vector<MasterEntry> Results;
 		static inline std::vector<std::string> Lines;
 

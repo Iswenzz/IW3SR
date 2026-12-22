@@ -24,11 +24,11 @@ namespace IW3SR
 		static void Connected();
 		static void Disconnected();
 
-		static void SetSocket(NetSocket socket);
+
 		static bool Attach(NetSocket socket, const netadr_t& remote);
 		static void Detach();
 
-		static bool IsActive();
+
 
 	private:
 		static inline dvar_s* EnabledDvar = nullptr;

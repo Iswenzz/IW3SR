@@ -17,6 +17,11 @@ namespace IW3SR
 	constexpr size_t FilterMaxSize = 8 * 1024;
 	constexpr long FilterTimeout = 10;
 
+	static std::filesystem::path CachePath()
+	{
+		return Environment::Path(Directory::Configs) / "serverfilter.txt";
+	}
+
 	void ServerFilter::Initialize()
 	{
 		Url = Dvar::RegisterString("sr_serverfilter_url", DVAR_SAVED,
@@ -24,6 +29,11 @@ namespace IW3SR
 		Enabled = Dvar::RegisterBool("sr_serverfilter", DVAR_SAVED,
 			"Hide, refuse and redirect the servers the filter list names", true);
 
+		if (!Patch::UseCoD4X && Url && Url->current.string && *Url->current.string)
+		{
+			std::ifstream file(CachePath(), std::ios::binary);
+			Entries = Parse(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
+		}
 		Refresh();
 	}
 
@@ -118,9 +128,11 @@ namespace IW3SR
 		if (!error.empty())
 		{
 			Com_PrintMessage(CON_CHANNEL_CONSOLEONLY,
-				std::format("^3Server filter list download failed: {}. No servers are filtered.\n", error).c_str(), 0);
+				std::format("^3Server filter list download failed: {}. The last list stays, {} entries.\n", error,
+					Entries.size()).c_str(), 0);
 			return;
 		}
+		std::ofstream(CachePath(), std::ios::binary) << body;
 
 		// Parsed first and swapped in whole, so a half read list never filters anything.
 		std::vector<FilterEntry> parsed = Parse(body);

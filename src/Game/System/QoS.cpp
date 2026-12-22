@@ -82,10 +82,6 @@ namespace IW3SR
 		Detach();
 	}
 
-	void GQoS::SetSocket(NetSocket socket)
-	{
-		Socket = socket;
-	}
 
 	bool GQoS::Attach(NetSocket socket, const netadr_t& remote)
 	{
@@ -129,10 +125,6 @@ namespace IW3SR
 		Release();
 	}
 
-	bool GQoS::IsActive()
-	{
-		return Handle && Flow;
-	}
 
 	bool GQoS::Load()
 	{
@@ -183,7 +175,7 @@ namespace IW3SR
 	}
 
 	// Retail keeps its UDP socket in a static this client cannot name, so the handles are probed
-	// instead; getsockname just fails on one that is not a socket. Prefer SetSocket() when known.
+	// instead; getsockname just fails on one that is not a socket.
 	NetSocket GQoS::FindGameSocket()
 	{
 		const dvar_s* port = Dvar::Find("net_port");

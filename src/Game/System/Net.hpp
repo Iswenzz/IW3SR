@@ -10,6 +10,9 @@ namespace IW3SR
 	constexpr int NetTimeout = -1;
 	constexpr int NetFailed = -2;
 
+	// The longest single wait of a worker, so that one told to stop does within it.
+	constexpr int NetSlice = 250;
+
 	constexpr uint16_t PortMaster = 20810;
 	constexpr uint16_t PortServer = 28960;
 
@@ -33,7 +36,7 @@ namespace IW3SR
 		static uint64_t Key(const netadr_t& address);
 
 		static NetSocket OpenUdp();
-		static NetSocket ConnectTcp(const NetEndpoint& endpoint, int timeoutMs);
+		static NetSocket ConnectTcp(const NetEndpoint& endpoint, int timeoutMs, const std::atomic<bool>& abort);
 		static void Close(NetSocket socket);
 
 		static int Send(NetSocket socket, const void* data, int length);

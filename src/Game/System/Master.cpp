@@ -10,8 +10,7 @@
 #include <span>
 
 // Retail's only master, cod4master.activision.com, is baked into the binary.
-// sr_masterservers replaces it: up to six ';' separated entries, each an optional '*', a host and an
-// optional ':port'. The query is CoD4X's - TCP to PORT_MASTER, a NUL terminated
+// sr_masterservers replaces it: up to six ';' separated entries, each a host and an optional ':port'. The query is CoD4X's - TCP to PORT_MASTER, a NUL terminated
 // "getservers <protocol> <keywords>", read until the master closes. The browser has no source of its
 // own for this, so the Internet one is taken over: its "globalservers" is answered from here instead.
 
@@ -60,15 +59,15 @@ namespace IW3SR
 			if (entry.empty())
 				continue;
 
-			const bool authoritative = entry.front() == '*';
-			if (authoritative)
+			// CoD4X's mark for a master allowed to send commands, which none is here.
+			if (entry.front() == '*')
 				entry.remove_prefix(1);
 
 			const NetEndpoint endpoint = Net::ParseEndpoint(entry, defaultPort);
 			if (endpoint.Host.empty())
 				continue;
 
-			servers.push_back({ endpoint.Host, endpoint.Port, authoritative });
+			servers.push_back({ endpoint.Host, endpoint.Port });
 		}
 		return servers;
 	}
@@ -140,7 +139,7 @@ namespace IW3SR
 	void GMaster::Initialize()
 	{
 		ListDvar = Dvar::RegisterString("sr_masterservers", DVAR_SAVED,
-			"Master servers to query, separated by ';', up to six. A leading '*' marks one authoritative",
+			"Master servers to query, separated by ';', up to six",
 			"cod4master.activision.com");
 		PingDvar = Dvar::RegisterBool("sr_masterping", DVAR_SAVED,
 			"Query every returned server for its name, map and ping", true);
@@ -298,6 +297,10 @@ namespace IW3SR
 		if (Patch::UseCoD4X || !PublishDvar || !PublishDvar->current.enabled || Servers().empty() || !cls)
 			return false;
 
+		// Emptying the list for a refresh that cannot start would leave it empty.
+		if (Busy)
+			return true;
+
 		// LAN_WaitServerResponse holds the menu on "refreshing" until globalServerRequestTime runs
 		// out, so it has to outlast the query rather than the few seconds retail allows a master over
 		// UDP. Feed() stamps it at the parser's own window, which the rest is measured from.
@@ -319,26 +322,6 @@ namespace IW3SR
 		return List;
 	}
 
-	std::vector<MasterEntry> GMaster::Entries()
-	{
-		std::lock_guard lock(Mutex);
-		return Results;
-	}
-
-	bool GMaster::IsAuthoritative(const netadr_t& address)
-	{
-		if (address.type != NA_IP)
-			return false;
-
-		std::lock_guard lock(Mutex);
-		return std::ranges::any_of(Authorities,
-			[&](const netadr_t& authority) { return Net::Key(authority) == Net::Key(address); });
-	}
-
-	bool GMaster::IsBusy()
-	{
-		return Busy;
-	}
 
 	bool GMaster::Refresh(const std::string& keywords, bool demo, bool query)
 	{
@@ -415,7 +398,7 @@ namespace IW3SR
 
 					const std::span batch(pinged);
 
-					for (const A2SReply& reply : A2S::QueryMany(batch, PingWindow))
+					for (const A2SReply& reply : A2S::QueryMany(batch, PingWindow, Aborted))
 					{
 						const auto entry = std::ranges::find_if(entries, [&](const MasterEntry& candidate)
 							{ return Net::Key(candidate.Address) == Net::Key(reply.Address); });
@@ -472,7 +455,7 @@ namespace IW3SR
 				A2SInfo info;
 				int ping = 0;
 
-				if (!A2S::Query(resolved, 2000, info, ping))
+				if (!A2S::Query(resolved, 2000, Aborted, info, ping))
 				{
 					Print(std::format("^3No answer from {}.\n", Net::ToString(resolved)));
 					return;
@@ -539,22 +522,12 @@ namespace IW3SR
 		for (size_t i = 0; i < servers.size() && !Aborted; i++)
 		{
 			const MasterServer& server = servers[(start + i) % servers.size()];
-			const NetSocket socket = Net::ConnectTcp({ server.Host, server.Port }, ConnectTimeout);
+			const NetSocket socket = Net::ConnectTcp({ server.Host, server.Port }, ConnectTimeout, Aborted);
 
 			if (socket == InvalidSocket)
 				continue;
 
 			chosen = server;
-
-			if (server.Authoritative)
-			{
-				netadr_t address = {};
-				if (Net::Resolve({ server.Host, server.Port }, address))
-				{
-					std::lock_guard lock(Mutex);
-					Authorities.push_back(address);
-				}
-			}
 			return socket;
 		}
 		return InvalidSocket;
@@ -602,7 +575,7 @@ namespace IW3SR
 				break;
 
 			// Sliced so shutdown is not held, and a master pausing mid response is not read as a close.
-			const int read = Net::Receive(socket, chunk.data(), static_cast<int>(chunk.size()), std::min(left, 250));
+			const int read = Net::Receive(socket, chunk.data(), static_cast<int>(chunk.size()), std::min(left, NetSlice));
 			if (read == NetTimeout)
 				continue;
 			if (read <= 0)

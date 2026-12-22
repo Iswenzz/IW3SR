@@ -27,14 +27,6 @@ namespace IW3SR
 		bool Retried = false;
 	};
 
-	template <size_t N>
-	static void CopyField(char (&field)[N], std::string_view value)
-	{
-		const size_t length = std::min(value.size(), N - 1);
-
-		std::memcpy(field, value.data(), length);
-		std::memset(field + length, 0, N - length);
-	}
 
 	static int ParseInt(const std::string& value)
 	{
@@ -237,7 +229,7 @@ namespace IW3SR
 		return A2SResult::Info;
 	}
 
-	bool A2S::Query(const netadr_t& address, int timeoutMs, A2SInfo& info, int& ping)
+	bool A2S::Query(const netadr_t& address, int timeoutMs, const std::atomic<bool>& abort, A2SInfo& info, int& ping)
 	{
 		ping = 0;
 
@@ -260,8 +252,9 @@ namespace IW3SR
 				break;
 
 			netadr_t from = {};
-			const int length =
-				Net::ReceiveFrom(socket, buffer.data(), static_cast<int>(buffer.size()), timeoutMs, from);
+			int length = NetTimeout;
+			while (length == NetTimeout && !abort && Net::Milliseconds() - start < timeoutMs)
+				length = Net::ReceiveFrom(socket, buffer.data(), static_cast<int>(buffer.size()), NetSlice, from);
 			if (length <= 0)
 				break;
 
@@ -280,7 +273,8 @@ namespace IW3SR
 
 	// One socket for the whole batch: every request goes out first, then replies are collected until
 	// the deadline. One at a time would cost the timeout multiplied by every dead server in the list.
-	std::vector<A2SReply> A2S::QueryMany(std::span<const netadr_t> addresses, int timeoutMs)
+	std::vector<A2SReply> A2S::QueryMany(std::span<const netadr_t> addresses, int timeoutMs,
+		const std::atomic<bool>& abort)
 	{
 		std::vector<A2SReply> replies;
 		if (addresses.empty())
@@ -305,7 +299,7 @@ namespace IW3SR
 		std::vector<uint8_t> buffer(MaxDatagram);
 		const int deadline = Net::Milliseconds() + timeoutMs;
 
-		while (!pending.empty())
+		while (!pending.empty() && !abort)
 		{
 			const int left = deadline - Net::Milliseconds();
 			if (left <= 0)
@@ -314,7 +308,7 @@ namespace IW3SR
 			// Sliced, so a caller shutting down never waits out the whole window.
 			netadr_t from = {};
 			const int length =
-				Net::ReceiveFrom(socket, buffer.data(), static_cast<int>(buffer.size()), std::min(left, 250), from);
+				Net::ReceiveFrom(socket, buffer.data(), static_cast<int>(buffer.size()), std::min(left, NetSlice), from);
 			if (length == NetFailed)
 				break;
 			if (length <= 0)
@@ -347,34 +341,5 @@ namespace IW3SR
 
 		Net::Close(socket);
 		return replies;
-	}
-
-	// pure and hardware are asserted the way CoD4X does; a Source style reply carries neither.
-	void A2S::Apply(serverInfo_t& server, const A2SInfo& info, int ping)
-	{
-		server.clients = static_cast<char>(std::clamp(info.Players + info.Bots, 0, 127));
-		server.maxClients = static_cast<char>(std::clamp(info.MaxPlayers, 0, 127));
-		server.netType = 0;
-		server.allowAnonymous = 0;
-		server.consoleDisabled = 0;
-		server.bPassword = info.Password;
-		server.pure = 1;
-		server.hardware = 1;
-		server.punkbuster = 0;
-		server.minPing = -1;
-		server.maxPing = -1;
-		server.ping = static_cast<short>(std::clamp(ping, 0, 999));
-
-		if (info.Extended)
-		{
-			server.friendlyfire = static_cast<char>(info.FriendlyFire);
-			server.killcam = static_cast<char>(info.Killcam);
-			server.voice = static_cast<char>(info.Voice);
-		}
-
-		CopyField(server.hostName, info.Hostname);
-		CopyField(server.mapName, info.Map);
-		CopyField(server.game, info.Folder);
-		CopyField(server.gameType, info.Extended ? info.GameType : info.Game);
 	}
 }
