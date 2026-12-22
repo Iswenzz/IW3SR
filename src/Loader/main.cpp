@@ -2,21 +2,16 @@
 #include <filesystem>
 #include <string>
 
-static std::filesystem::path ExeDirectory()
+static std::filesystem::path ExePath()
 {
-	char exe[MAX_PATH] = { 0 };
-	GetModuleFileName(nullptr, exe, MAX_PATH);
-	return std::filesystem::path(exe).parent_path();
+	wchar_t exe[MAX_PATH] = { 0 };
+	GetModuleFileNameW(nullptr, exe, MAX_PATH);
+	return exe;
 }
 
 static bool IsGameProcess()
 {
-	char exe[MAX_PATH] = { 0 };
-	GetModuleFileName(nullptr, exe, MAX_PATH);
-	std::string name = std::filesystem::path(exe).filename().string();
-	for (char &c : name)
-		c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-	return name == "iw3mp.exe";
+	return _wcsicmp(ExePath().filename().c_str(), L"iw3mp.exe") == 0;
 }
 
 // IW3SR's addresses are those of the 1.7 build. Any other exe, such as Steam's 2018 one, crashes on the
@@ -37,6 +32,21 @@ static DWORD WINAPI WarnUnsupported(LPVOID)
 		"IW3SR.\n\nInstall CoD4X, which brings the 1.7 iw3mp.exe, or replace iw3mp.exe with the 1.7 one.",
 		"IW3SR", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
 	return 0;
+}
+
+static DWORD WINAPI WarnNotLoaded(LPVOID error)
+{
+	const std::string text = "IW3SR could not be loaded (error " + std::to_string(reinterpret_cast<uintptr_t>(error))
+		+ "), so the game starts without it.\n\nA file is missing from the iw3sr\\Bin folder or blocked, often by an "
+		  "antivirus. Install IW3SR again.";
+	MessageBox(nullptr, text.c_str(), "IW3SR", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+	return 0;
+}
+
+static void Warn(LPTHREAD_START_ROUTINE warning, DWORD error = 0)
+{
+	if (const HANDLE thread = CreateThread(nullptr, 0, warning, reinterpret_cast<LPVOID>(error), 0, nullptr))
+		CloseHandle(thread);
 }
 
 static HMODULE RealLibrary()
@@ -63,14 +73,15 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved)
 			return TRUE;
 		if (!IsSupportedGame())
 		{
-			if (const HANDLE thread = CreateThread(nullptr, 0, WarnUnsupported, nullptr, 0, nullptr))
-				CloseHandle(thread);
+			Warn(WarnUnsupported);
 			return TRUE;
 		}
 
-		const auto bin = ExeDirectory() / "iw3sr" / "Bin";
-		SetDllDirectory(bin.string().c_str());
-		module = LoadLibrary((bin / "IW3SR.dll").string().c_str());
+		const auto bin = ExePath().parent_path() / "iw3sr" / "Bin";
+		SetDllDirectoryW(bin.c_str());
+		module = LoadLibraryW((bin / "IW3SR.dll").c_str());
+		if (!module)
+			Warn(WarnNotLoaded, GetLastError());
 		break;
 	}
 	case DLL_PROCESS_DETACH:
