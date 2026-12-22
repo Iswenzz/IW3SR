@@ -16,7 +16,12 @@ namespace IW3SR
 		static void Initialize();
 		static void Tick();
 
+		static void Closed();
 		static void ReadMessage(int localClientNum);
+
+		static int RecordOpening(uint8_t* out);
+		static void RecordProtocol(int file);
+		static void RecordGamestate();
 		static bool Command(const std::string& command);
 		static bool Replay();
 
@@ -39,10 +44,13 @@ namespace IW3SR
 		static inline std::string Name;
 		static inline bool Playing = false;
 		static inline int StartTime = 0;
+		static inline bool Opening = true;
+		static inline bool ExtendedRecording = false;
 
 		static void Unrestrict();
 		static void Remember(const std::string& value);
 		static bool Playable(const std::string& name, bool fullpath);
+		static std::vector<uint8_t> CompressedGamestate();
 
 		static std::vector<std::filesystem::path> Bases();
 	};

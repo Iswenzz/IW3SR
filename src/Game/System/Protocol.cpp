@@ -1,4 +1,5 @@
 #include "Protocol.hpp"
+#include "Demo.hpp"
 #include "Dvar.hpp"
 #include "Patch.hpp"
 
@@ -98,6 +99,9 @@ namespace IW3SR
 	static gameState_t ExtendedGameState = {};
 	static ExtendedClient ExtendedClients[MaxClients] = {};
 	int ExtendedConfigDataSequence = 0;
+
+	// The baseline commands of the last gamestate as they came, for a demo recorded later in the map.
+	static std::vector<uint8_t> BaselineBytes;
 
 	// Waits out the fastfile loader thread (inlined at 0x47418F-0x4741A8): FS_Restart below rebuilds
 	// the search path that thread is still reading images out of.
@@ -864,6 +868,8 @@ namespace IW3SR
 	// A demo is not negotiated: the recorded protocol is the answer (cl_main.c:7833).
 	void GProtocol::Demo(int protocol)
 	{
+		// Applied from scratch: two extended versions can still read their origins differently.
+		Current = Protocol::Unknown;
 		Result = {};
 		DemoSession = true;
 		Result.extended = protocol > LegacyVersion;
@@ -989,8 +995,11 @@ namespace IW3SR
 		msg.lastRefEntity = -1;
 
 		if (ParseGamestate(&msg))
+		{
+			// A map change comes down the reliable channel, which the recorder does not see.
+			IW3SR::Demo::RecordGamestate();
 			return;
-
+		}
 		DisconnectPending = true;
 	}
 
@@ -1110,6 +1119,10 @@ namespace IW3SR
 		std::memset(&ExtendedGameState, 0, sizeof(ExtendedGameState));
 		std::memset(ExtendedClients, 0, sizeof(ExtendedClients));
 		ExtendedConfigDataSequence = 0;
+		BaselineBytes.clear();
+
+		int baselineBegin = -1;
+		int baselineEnd = -1;
 
 		// MSG_ClearLastReferencedEntity: baselines delta against the entity the message last named,
 		// and a gamestate starts having named none.
@@ -1141,6 +1154,9 @@ namespace IW3SR
 				break;
 			case ServerBaseline:
 				parsed = ReadBaseline(msg);
+				if (baselineBegin < 0)
+					baselineBegin = began;
+				baselineEnd = msg->readcount;
 				break;
 			case ServerConfigClient:
 				parsed = ReadConfigClient(msg);
@@ -1180,6 +1196,9 @@ namespace IW3SR
 
 		clc.clientNum = clientNum;
 		clc.checksumFeed = checksumFeed;
+
+		if (baselineBegin >= 0 && baselineEnd <= msg->cursize)
+			BaselineBytes.assign(msg->data + baselineBegin, msg->data + baselineEnd);
 
 		Log::WriteLine(Channel::Game, "Extended gamestate read: client {}, configdata {}.", clientNum,
 			ExtendedConfigDataSequence);
@@ -1221,6 +1240,64 @@ namespace IW3SR
 			paused->current.integer = 0;
 
 		return true;
+	}
+
+	// The current gamestate the way an extended server sends it, for a demo to open on (CL_Record_WriteGameState,
+	// cl_main.c:8700). The baselines never change within a map, and their bits restart at the first one, so
+	// they are copied. Constants left out are filled in by the reader, so one that was emptied is written.
+	std::vector<uint8_t> GProtocol::WriteGamestate()
+	{
+		std::vector<uint8_t> out;
+		const auto writeLong = [&out](int value)
+		{
+			const auto bytes = reinterpret_cast<const uint8_t*>(&value);
+			out.insert(out.end(), bytes, bytes + sizeof(value));
+		};
+		const auto writeString = [&out](const char* text)
+		{
+			out.insert(out.end(), text, text + std::strlen(text) + 1);
+		};
+
+		std::vector<std::pair<int, const char*>> strings;
+		int cursor = 0;
+		for (int i = 0; i < MaxExtendedConfigStrings; i++)
+		{
+			const bool constant = cursor < MaxConstantConfigStrings && ConstantConfigStrings[cursor].index == i && i;
+			if (constant)
+				cursor++;
+
+			const char* text = ExtendedConfigString(i);
+			if (*text || constant)
+				strings.emplace_back(i, text);
+		}
+
+		out.push_back(ServerGamestate);
+		writeLong(clc.serverCommandSequence);
+		out.push_back(ServerConfigString);
+		writeLong(static_cast<int>(strings.size()));
+		for (const auto& [index, text] : strings)
+		{
+			writeLong(index);
+			writeString(text);
+		}
+		out.insert(out.end(), BaselineBytes.begin(), BaselineBytes.end());
+
+		for (int i = 0; i < MaxClients; i++)
+		{
+			if (!ExtendedClients[i].Name[0] && !ExtendedClients[i].Clantag[0])
+				continue;
+			out.push_back(ServerConfigClient);
+			out.push_back(static_cast<uint8_t>(i));
+			writeString(ExtendedClients[i].Name);
+			writeString(ExtendedClients[i].Clantag);
+		}
+		out.push_back(ServerEndOfFile);
+
+		writeLong(ExtendedConfigDataSequence);
+		writeLong(clc.clientNum);
+		writeLong(clc.checksumFeed);
+		out.push_back(ServerEndOfFile);
+		return out;
 	}
 
 	bool GProtocol::ReadConfigStrings(msg_t* msg)
@@ -1415,10 +1492,6 @@ namespace IW3SR
 		return ExtendedClients[clientNum].Clantag;
 	}
 
-	int GProtocol::ConfigDataSequence()
-	{
-		return ExtendedConfigDataSequence;
-	}
 
 	void GProtocol::Apply(Protocol protocol)
 	{

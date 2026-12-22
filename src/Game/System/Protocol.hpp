@@ -53,6 +53,7 @@ namespace IW3SR
 		static void ApplySnapshotNames(void* snapshot);
 		static void ServerCommand(char* command);
 		static bool ParseGamestate(void* msg);
+		static std::vector<uint8_t> WriteGamestate();
 		static void ReliableGamestate(uint8_t* body, int length);
 		static void ParseConfigClient(msg_t* msg);
 		static void ParseGamestateHook(int localClientNum, msg_t* msg);
@@ -65,7 +66,7 @@ namespace IW3SR
 		static const char* ExtendedConfigString(int index);
 		static const char* ClientName(int clientNum);
 		static const char* ClientClantag(int clientNum);
-		static int ConfigDataSequence();
+
 
 	private:
 		static inline dvar_s* AllowDvar = nullptr;

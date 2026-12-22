@@ -58,6 +58,78 @@ namespace IW3SR
 
 	constexpr int ArchiveSize = 256;
 
+	// Where CL_Record_f (0x468960) compresses the gamestate it built and where it writes that record's type.
+	// It writes the stock encoding, which an extended session's snapshots cannot follow in one file.
+	constexpr uintptr_t RecordCompressCall = 0x468D4B;
+	constexpr uintptr_t RecordWriteCall = 0x468D69;
+	constexpr uintptr_t MSG_WriteBitsCompressAddress = 0x505370;
+	constexpr uintptr_t FS_WriteAddress = 0x55C200;
+
+	// CL_Record_f compresses into a buffer this large, and the demo reader takes no longer message.
+	constexpr size_t RecordBufferSize = 0x20000;
+	constexpr size_t RecordHeaderSize = 4;
+
+	static Function<int(const uint8_t* from, uint8_t* to, int size)> CompressBits;
+	static Function<void(const void* buffer, int length, int file)> WriteFile;
+
+	ASM_FUNCTION(CompressBits)
+	{
+		a.push(x86::ebp);
+		a.mov(x86::ebp, x86::esp);
+		a.push(x86::dword_ptr(x86::ebp, 0x0C));			 // to
+		a.mov(x86::ecx, x86::dword_ptr(x86::ebp, 0x08)); // from
+		a.mov(x86::eax, x86::dword_ptr(x86::ebp, 0x10)); // size
+		a.call(MSG_WriteBitsCompressAddress);
+		a.mov(x86::esp, x86::ebp);
+		a.pop(x86::ebp);
+		a.ret();
+	}
+
+	ASM_FUNCTION(WriteFile)
+	{
+		a.push(x86::ebp);
+		a.mov(x86::ebp, x86::esp);
+		a.push(x86::dword_ptr(x86::ebp, 0x10));			 // file
+		a.push(x86::dword_ptr(x86::ebp, 0x0C));			 // length
+		a.mov(x86::ecx, x86::dword_ptr(x86::ebp, 0x08)); // buffer
+		a.call(FS_WriteAddress);
+		a.mov(x86::esp, x86::ebp);
+		a.pop(x86::ebp);
+		a.ret();
+	}
+
+	// MSG_WriteBitsCompress: from in ecx, size in eax, to on the stack.
+	ASM_FUNCTION(RecordOpening_h)
+	{
+		const Label done = a.newLabel();
+
+		a.push(x86::ecx);
+		a.push(x86::eax);
+		a.push(x86::dword_ptr(x86::esp, 0x0C));
+		a.call(Demo::RecordOpening);
+		a.add(x86::esp, 0x04);
+		a.test(x86::eax, x86::eax);
+		a.jnz(done);
+		a.pop(x86::eax);
+		a.pop(x86::ecx);
+		a.jmp(MSG_WriteBitsCompressAddress);
+
+		a.bind(done);
+		a.add(x86::esp, 0x08);
+		a.ret();
+	}
+
+	// FS_Write: buffer in ecx, length and file on the stack.
+	ASM_FUNCTION(RecordProtocol_h)
+	{
+		a.push(x86::ecx);
+		a.push(x86::dword_ptr(x86::esp, 0x0C));
+		a.call(Demo::RecordProtocol);
+		a.add(x86::esp, 0x04);
+		a.pop(x86::ecx);
+		a.jmp(FS_WriteAddress);
+	}
+
 	ASM_FUNCTION(SentPlayerState_h)
 	{
 		a.pushad();
@@ -85,6 +157,84 @@ namespace IW3SR
 			const uintptr_t stub = ASM_LOAD(SentPlayerState_h);
 			Memory::Set<int32_t>(SentFieldsBranch + 2, static_cast<int32_t>(stub - (SentFieldsBranch + 6)));
 		}
+		if (!Patch::UseCoD4X)
+		{
+			CompressBits = ASM_LOAD(CompressBits);
+			WriteFile = ASM_LOAD(WriteFile);
+			Memory::CALL(RecordCompressCall, ASM_LOAD(RecordOpening_h));
+			Memory::CALL(RecordWriteCall, ASM_LOAD(RecordProtocol_h));
+		}
+	}
+
+	// A demo can start inside the command that ends the last one, so the frame never sees the gap.
+	void Demo::Closed()
+	{
+		StartTime = 0;
+		Playing = false;
+		Opening = true;
+	}
+
+	std::vector<uint8_t> Demo::CompressedGamestate()
+	{
+		const std::vector<uint8_t> gamestate = GProtocol::WriteGamestate();
+
+		// No code of the engine's table is longer than its 256 symbols, and none it uses comes near 32 bits.
+		std::vector<uint8_t> packed(gamestate.size() * 4 + 256);
+		const int size = CompressBits(gamestate.data(), packed.data(), static_cast<int>(gamestate.size()));
+
+		packed.resize(size > 0 ? size : 0);
+		if (packed.size() + RecordHeaderSize > RecordBufferSize)
+			packed.clear();
+		return packed;
+	}
+
+	// Stands in for the gamestate CL_Record_f built when the session is extended. Zero leaves it as it is.
+	int Demo::RecordOpening(uint8_t* out)
+	{
+		ExtendedRecording = false;
+		if (GProtocol::IsLegacy() || clc.demoplaying)
+			return 0;
+
+		const std::vector<uint8_t> packed = CompressedGamestate();
+		if (packed.empty())
+		{
+			Com_PrintMessage(CON_CHANNEL_ERROR, "^1This map's gamestate is too large to record, the demo will not play.\n",
+				0);
+			return 0;
+		}
+		std::ranges::copy(packed, out);
+		ExtendedRecording = true;
+		return static_cast<int>(packed.size());
+	}
+
+	// The record that names the protocol, ahead of everything else in the file.
+	void Demo::RecordProtocol(int file)
+	{
+		if (!ExtendedRecording)
+			return;
+
+		const std::array<int32_t, 4> header = { GProtocol::Version(), -1, 0, 0 };
+		static_assert(sizeof(header) == ProtocolRecordSize);
+
+		WriteFile(&ProtocolRecord, sizeof(ProtocolRecord), file);
+		WriteFile(header.data(), sizeof(header), file);
+	}
+
+	void Demo::RecordGamestate()
+	{
+		if (Patch::UseCoD4X || !clc.demorecording || clc.demowaiting || !clc.demofile)
+			return;
+
+		const std::vector<uint8_t> packed = CompressedGamestate();
+		if (packed.empty())
+			return;
+
+		const int32_t length = static_cast<int32_t>(packed.size() + RecordHeaderSize);
+		WriteFile(&MessageRecord, sizeof(MessageRecord), clc.demofile);
+		WriteFile(&clc.serverMessageSequence, sizeof(int), clc.demofile);
+		WriteFile(&length, sizeof(length), clc.demofile);
+		WriteFile(&clc.reliableSequence, sizeof(int), clc.demofile);
+		WriteFile(packed.data(), static_cast<int>(packed.size()), clc.demofile);
 	}
 
 	void Demo::Tick()
@@ -233,6 +383,11 @@ namespace IW3SR
 			CL_DemoCompleted();
 			return;
 		}
+		// The file's first record settles the protocol, which the session before it left as it was.
+		if (Opening && record != ProtocolRecord)
+			GProtocol::Demo(GProtocol::LegacyVersion);
+		Opening = false;
+
 		switch (record)
 		{
 		case MessageRecord:
@@ -245,8 +400,14 @@ namespace IW3SR
 
 		case ProtocolRecord:
 		{
-			uint8_t header[ProtocolRecordSize];
-			FS_Read(header, sizeof(header), clc.demofile);
+			std::array<int32_t, 4> header = {};
+			if (FS_Read(header.data(), ProtocolRecordSize, clc.demofile) != ProtocolRecordSize
+				|| !GProtocol::CanParse(header[0]))
+			{
+				CL_DemoCompleted();
+				return;
+			}
+			GProtocol::Demo(header[0]);
 			break;
 		}
 		}
@@ -394,10 +555,7 @@ namespace IW3SR
 			return true;
 
 		if (header.Protocol <= MaxProtocol && GProtocol::CanParse(static_cast<int>(header.Protocol)))
-		{
-			GProtocol::Demo(static_cast<int>(header.Protocol));
 			return true;
-		}
 		Com_PrintMessage(CON_CHANNEL_ERROR,
 			std::format("^1{} was recorded on protocol {}, which this client cannot read. CoD4X plays it "
 						"with bin/cod4x_{:03}.\n",
