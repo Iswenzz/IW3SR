@@ -1,6 +1,7 @@
 #include "Discord.hpp"
 #include "DiscordIPC.hpp"
 
+#include "Game/System/Client.hpp"
 #include "Game/System/Colors.hpp"
 #include "Game/System/Dvar.hpp"
 #include "Game/System/Patch.hpp"
@@ -314,13 +315,13 @@ namespace IW3SR
 			password += static_cast<char>(byte);
 		}
 		// Set even when empty: password rides in userinfo, and a stale one would go to this server too.
-		Cmd_ExecuteSingleCommand(0, 0, std::format("set password \"{}\"\n", password).c_str());
+		// Queued: this runs outside Com_Frame, where an error raised by the connect has nowhere to go.
+		Cbuf_AddText(0, std::format("set password \"{}\"\n", password).c_str());
 
 		Log::WriteLine(Channel::Game, "Joining {}.{}.{}.{}:{} from Discord.", address[0], address[1], address[2],
 			address[3], port);
 
-		Cmd_ExecuteSingleCommand(0, 0,
-			std::format("connect {}.{}.{}.{}:{}\n", address[0], address[1], address[2], address[3], port).c_str());
+		Client::Join(std::format("{}.{}.{}.{}:{}", address[0], address[1], address[2], address[3], port));
 	}
 
 	void GDiscord::OnJoinRequest(const nlohmann::json& user)

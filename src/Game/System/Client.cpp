@@ -6,6 +6,7 @@
 #include "Game/System/CdKey.hpp"
 #include "Game/System/Channel.hpp"
 #include "Game/System/Console.hpp"
+#include "Game/System/Demo.hpp"
 #include "Game/System/Download.hpp"
 #include "Game/System/Dvar.hpp"
 #include "Game/System/Net.hpp"
@@ -23,20 +24,19 @@ namespace IW3SR
 		"sr_serverinfo", "sr_serverlist", "sr_shell_register", "sr_shell_unregister", "snd_pause", "snd_stopambient",
 		"snd_unpause" };
 
-	// The timestep only exists in a debug build, so its commands are only offered there.
+	// The timestep's test commands are only offered in a debug build.
 	constexpr std::array DebugCommands = { "sr_timestep_status", "sr_timestep_test" };
 
 	void Client::Initialize(int localClientNum)
 	{
 		CL_InitCGame_h(localClientNum);
+		Q3Missiles::Reset();
 
 		Dvar::InitializeGame();
 		GRenderer::UpdateMaterials();
 		GShadows::LoadMap();
 
-		auto& players = Player::GetAll();
-		for (int i = 0; i < players.size(); i++)
-			players[i] = CreateRef<Player>(i);
+		Player::Initialize();
 
 		Console::Commands.clear();
 		for (int i = 0; i <= dvarCount - 1; i++)
@@ -61,7 +61,12 @@ namespace IW3SR
 	{
 		GCdKey::Protect();
 
+		// Retail refuses a connect without an address, or while connected, and the session has to survive that.
+		// One it accepts always disconnects first.
+		Disconnected = false;
 		CL_Connect_h();
+		if (!Patch::UseCoD4X && !Disconnected)
+			return;
 
 		if (ServerFilter::Check(clc.serverAddress, FilterConnect))
 		{
@@ -81,14 +86,28 @@ namespace IW3SR
 		Application::Dispatch(event);
 	}
 
+	// Joins from wherever the player is: retail takes a connect while connected only with the word "reconnect",
+	// and CoD4X takes it as it is.
+	void Client::Join(const std::string& address)
+	{
+		Cbuf_AddText(0, std::format("connect \"{}\"{}\n", address, Patch::UseCoD4X ? "" : " reconnect").c_str());
+	}
+
 	void Client::Disconnect(int localClientNum)
 	{
 		CL_Disconnect_h(localClientNum);
+		Disconnected = true;
+		Demo::Closed();
 		Timestep::Reset();
 		Q3Missiles::Reset();
 		GQoS::Disconnected();
 		GDownload::Disconnected();
 		GChannel::Disconnect();
+
+		// The page is the server's, and would go on playing in the menu and on the next one.
+		Dvar_SetFromStringByNameFromSource("cef_url", "about:blank", 0);
+		if (const auto browser = Browser::Get("browser"))
+			Browser::SetURL(browser, "about:blank");
 
 		EventClientDisconnect event;
 		Application::Dispatch(event);
@@ -124,7 +143,8 @@ namespace IW3SR
 
 	void Client::InterpolateViewForMover()
 	{
-		if (!cgs->snap)
+		// Demos and followed players are interpolated from snapshots that already carry the mover's turn.
+		if (!cgs->snap || clc.demoplaying || (cgs->predictedPlayerState.otherFlags & 2))
 			return;
 
 		const int groundEntityNum = cgs->predictedPlayerState.groundEntityNum;

@@ -8,12 +8,15 @@ namespace IW3SR
 	public:
 		static void Initialize(int localClientNum);
 		static void Connect();
+		static void Join(const std::string& address);
 		static void Disconnect(int localClientNum);
 		static void Shutdown(int localClientNum);
 		static void Respawn(int localClientNum);
 		static void Predict(int localClientNum);
 
 	private:
+		static inline bool Disconnected = false;
+
 		static void InterpolateViewForMover();
 	};
 }

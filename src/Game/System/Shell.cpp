@@ -1,5 +1,6 @@
 #include "Shell.hpp"
 
+#include "Game/System/Client.hpp"
 #include "Game/System/Dvar.hpp"
 #include "Game/System/Patch.hpp"
 
@@ -317,9 +318,9 @@ namespace IW3SR
 		}
 
 		// password rides in userinfo, so one left over from an earlier link would go to this server too.
-		Cmd_ExecuteSingleCommand(0, 0, std::format("set password \"{}\"\n", parsed->password).c_str());
+		Cbuf_AddText(0, std::format("set password \"{}\"\n", parsed->password).c_str());
 
-		Cmd_ExecuteSingleCommand(0, 0, std::format("connect \"{}\"\n", parsed->address).c_str());
+		Client::Join(parsed->address);
 		return true;
 	}
 

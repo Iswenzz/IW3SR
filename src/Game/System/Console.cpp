@@ -105,7 +105,7 @@ namespace IW3SR
 
 	void GConsole::OnExecute(EventConsoleCommand& event)
 	{
-		Cmd_ExecuteSingleCommand(0, 0, event.command.c_str());
+		Cbuf_AddText(0, (event.command + "\n").c_str());
 	}
 
 	void GConsole::Dispatch(Event& event)
