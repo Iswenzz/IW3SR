@@ -265,11 +265,14 @@ namespace IW3SR
 
 		// Hex too: a length that does not match the shape its command implies means the stream is being
 		// split wrongly, which no reasoning about the parser will show.
-		std::string hex;
-		for (int i = 0; i < length && i < 64; i++)
-			hex += std::format("{:02X} ", body[i]);
+		if (System::IsDebug())
+		{
+			std::string hex;
+			for (int i = 0; i < length && i < 64; i++)
+				hex += std::format("{:02X} ", body[i]);
 
-		Log::WriteLine(Channel::Game, "Reliable message: command {}, {} bytes: {}", command, length, hex);
+			Log::WriteLine(Channel::Game, "Reliable message: command {}, {} bytes: {}", command, length, hex);
+		}
 
 		switch (command)
 		{

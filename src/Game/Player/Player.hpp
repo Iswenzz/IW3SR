@@ -16,7 +16,7 @@ namespace IW3SR
 		~Player() = default;
 
 		bool IsSelf();
-		bool IsAlive();
+
 		bool OnGround();
 
 		operator bool() const;

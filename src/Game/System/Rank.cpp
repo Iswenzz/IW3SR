@@ -83,15 +83,6 @@ namespace IW3SR
 			Apply(requested);
 	}
 
-	const char* GRank::Table()
-	{
-		return Patched ? RankTablePath : reinterpret_cast<const char*>(StockRankTable);
-	}
-
-	const char* GRank::IconTable()
-	{
-		return Patched ? RankIconTablePath : reinterpret_cast<const char*>(StockRankIconTable);
-	}
 
 	void GRank::Apply(const std::string& name)
 	{

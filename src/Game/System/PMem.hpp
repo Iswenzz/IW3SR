@@ -14,7 +14,7 @@ namespace IW3SR
 		static void InitDvars();
 		static void RaiseCoD4X();
 
-		static int Reserved();
+
 
 	private:
 		static void Apply(int megs);

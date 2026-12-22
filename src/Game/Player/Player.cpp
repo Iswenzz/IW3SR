@@ -23,10 +23,6 @@ namespace IW3SR
 		return ent && ent->nextState.clientNum == cgs->clientNum;
 	}
 
-	bool Player::IsAlive()
-	{
-		return ent && ent->isAlive;
-	}
 
 	bool Player::OnGround()
 	{

@@ -10,8 +10,7 @@ namespace IW3SR
 		static void Initialize();
 		static void Frame();
 
-		static const char* Table();
-		static const char* IconTable();
+
 
 	private:
 		static void Apply(const std::string& name);

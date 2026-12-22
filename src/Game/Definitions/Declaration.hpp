@@ -37,7 +37,7 @@ namespace IW3SR
 	API extern playerState_s* ps_loc;
 	extern const char* g_entityBeginParsePoint;
 	extern const char* g_entityEndParsePoint;
-	API extern int* clientActiveCmdNumber;
+	extern int* client_activeNumber;
 	extern infoParm_t* info_params;
 	API extern WeaponDef** bg_weaponNames;
 	API extern int& bg_weaponCount;
@@ -86,8 +86,8 @@ namespace IW3SR
 	API extern uintptr_t* gScrMemTreePub;
 	API extern uintptr_t* scrVarPub;
 	extern int* scrVarPub_p4;
-	extern char* errorMessage;
-	extern char* errorType;
+	extern char* error_message;
+	extern char* error_type;
 	extern int* scr_numParam;
 	API extern gentity_s* scr_g_entities;
 	API extern level_locals_t* level_locals;
@@ -105,7 +105,7 @@ namespace IW3SR
 	extern ConDrawInputGlob* con_drawInputGlob;
 	extern Con* con;
 	extern field_t* g_consoleField;
-	extern bool* key_isCatcherActive;
+	extern bool* con_isCatcherActive;
 	extern float* con_screenMinLeft;
 	extern float* con_screenMinTop;
 	extern float* con_screenMaxRight;

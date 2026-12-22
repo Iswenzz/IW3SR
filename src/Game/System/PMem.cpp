@@ -34,10 +34,6 @@ namespace IW3SR
 		Log::WriteLine(Channel::System, "Reserving {} MB of physical memory.", Megs);
 	}
 
-	int GPMem::Reserved()
-	{
-		return Megs;
-	}
 
 	// CoD4X reserves the block itself from com_PMemMegs, read once at startup, so this
 	// reservation never reaches it and its 230 MB default fails big maps with WIN_OUT_OF_MEM.

@@ -103,12 +103,12 @@ namespace IW3SR
 		void Disconnect();
 		bool IsActive() const;
 
-		void SetSendWindow(int fragments);
+
 		int SendWindow() const;
 
 		int Send(const uint8_t* data, int length);
 		int Receive(uint8_t* out, int length);
-		int ReceiveSingleFragment(uint8_t* out, int length);
+
 		bool HasData() const;
 
 		void ReceivePacket(NetReader& reader);
@@ -117,7 +117,7 @@ namespace IW3SR
 		void Frame(int time);
 
 		int UsedFragmentCount() const;
-		int UsedSendBufferSize() const;
+
 		int PeerWindow() const;
 		const RateTracker& SendRate() const;
 		const RateTracker& ReceiveRate() const;

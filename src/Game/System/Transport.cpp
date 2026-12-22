@@ -237,14 +237,6 @@ namespace IW3SR
 		return Active;
 	}
 
-	// A peer drops anything past its own receive window, so sending wider only burns bandwidth.
-	void ReliableTransport::SetSendWindow(int fragments)
-	{
-		Tx.WindowSize = std::clamp(fragments, 1, ReceiveWindowSize);
-
-		if (Tx.Frame >= Tx.Acknowledge + Tx.WindowSize)
-			Tx.Frame = Tx.Acknowledge;
-	}
 
 	int ReliableTransport::SendWindow() const
 	{
@@ -350,24 +342,6 @@ namespace IW3SR
 		return written;
 	}
 
-	// Bypasses the held back tail, so a channel must not mix this with Receive.
-	int ReliableTransport::ReceiveSingleFragment(uint8_t* out, int length)
-	{
-		if (!Active || !out || length < MaxFragmentSize)
-			return 0;
-
-		if (ContiguousAcknowledge(Rx) - Rx.Sequence < 1)
-			return 0;
-
-		const Fragment* fragment = At(Rx, Rx.Sequence);
-		if (!fragment)
-			return 0;
-
-		const int chunk = std::min(fragment->Length, length);
-		std::memcpy(out, fragment->Data.data(), static_cast<size_t>(chunk));
-		Rx.Sequence++;
-		return chunk;
-	}
 
 	bool ReliableTransport::HasData() const
 	{
@@ -530,10 +504,6 @@ namespace IW3SR
 		return Tx.Sequence - Tx.Acknowledge;
 	}
 
-	int ReliableTransport::UsedSendBufferSize() const
-	{
-		return UsedFragmentCount() * MaxFragmentSize;
-	}
 
 	int ReliableTransport::PeerWindow() const
 	{
