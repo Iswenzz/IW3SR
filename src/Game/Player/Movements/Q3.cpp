@@ -239,13 +239,20 @@ namespace IW3SR
 		}
 	}
 
+	// What is left of the double jump timer. A CoD4 jump, like the one off a ladder, leaves the server time it
+	// happened at in the same field, which is not a countdown.
+	static int DoubleJumpTime(const playerState_s* ps)
+	{
+		return ps->jumpTime <= DOUBLE_JUMP_TIME ? ps->jumpTime : 0;
+	}
+
 	// https://github.com/xzero450/revolution/blob/8d0b37ba438e65e19d5a5e77f5b9c2076b7900bc/game/bg_promode.c#L303
 	void Q3::AirControl(pmove_t* pm, pml_t* pml, const vec3& wishdir, float wishspeed)
 	{
 		const auto ps = pm->ps;
 
-		// if (pm->cmd.forwardmove == 0.0f || wishspeed == 0.0)
-		if ((ps->movementDir && ps->movementDir != 4) || wishspeed == 0.0f)
+		// Only straight ahead or back, by the keys: movementDir is not updated while crouched or prone.
+		if (pm->cmd.rightmove != 0 || wishspeed == 0.0f)
 			return;
 
 		const float zspeed = ps->velocity[2];
@@ -329,7 +336,7 @@ namespace IW3SR
 			return false;
 
 		float jump_velocity = sqrt(2.0f * static_cast<float>(pm->ps->gravity) * jump_height->current.value);
-		if (cpm && pm->ps->jumpTime > 0)
+		if (cpm && DoubleJumpTime(pm->ps) > 0)
 			jump_velocity += pm_double_jump_cpm;
 
 		pml->groundPlane = false;
@@ -348,7 +355,7 @@ namespace IW3SR
 	void Q3::Friction(pmove_t* pm, pml_t* pml, float friction)
 	{
 		// Tick the timer used for clipping and double jump
-		if (pm->ps->jumpTime)
+		if (DoubleJumpTime(pm->ps))
 		{
 			if (pml->msec < pm->ps->jumpTime)
 				pm->ps->jumpTime -= pml->msec;
@@ -495,7 +502,8 @@ namespace IW3SR
 				break;
 
 			// Save entity for contact
-			PM_AddTouchEnt(pm, pm->ps->groundEntityNum);
+			if (trace.hitType == TRACE_HITTYPE_ENTITY)
+				PM_AddTouchEnt(pm, trace.hitId);
 			time_left -= time_left * trace.fraction;
 
 			if (trace.normal[2] < -0.1f)
@@ -575,7 +583,7 @@ namespace IW3SR
 			pm->ps->velocity = end_velocity;
 
 		// Clipping
-		if (pm->ps->jumpTime > DOUBLE_JUMP_TIME - PM_CLIPTIME && !clippedCeiling)
+		if (DoubleJumpTime(pm->ps) > DOUBLE_JUMP_TIME - PM_CLIPTIME && !clippedCeiling)
 			pm->ps->velocity = primal_velocity;
 
 		return bumpcount != 0;

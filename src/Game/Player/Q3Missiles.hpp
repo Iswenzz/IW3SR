@@ -10,6 +10,8 @@ namespace IW3SR
 		int weapon;
 		int trTime;
 		FxEffect* effect;
+		const FxEffectDef* def;
+		int msecBegin;
 	};
 
 	// Draws the Q3 missiles the local player predicts, so they fly and land without the server's delay.
@@ -27,6 +29,7 @@ namespace IW3SR
 
 		static bool Play(int64_t key);
 		static void Spawn(int weapon, int trTime, const vec3& origin, const vec3& dir);
+		static bool Alive(const Q3MissileTrail& trail);
 		static void Stop(Q3MissileTrail& trail);
 		static void Effect(const char* name, const vec3& origin, const vec3& dir);
 	};

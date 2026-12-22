@@ -89,6 +89,7 @@ namespace IW3SR
 		if (cgs->time < LastTime)
 			Reset();
 		LastTime = cgs->time;
+		std::erase_if(Trails, [](const Q3MissileTrail& trail) { return !Alive(trail); });
 
 		const Q3WeaponState* state = PMove::HasQ3Weapons()
 			? PMove::FindWeapons(cgs->predictedPlayerState.commandTime) : nullptr;
@@ -141,18 +142,24 @@ namespace IW3SR
 		const std::array<vec3, 3> axis = AxisFromDir(dir);
 		FxEffect* effect = FX_SpawnOrientedEffect(def, cgs->time, origin, axis.data());
 		if (effect)
-			Trails.push_back({ weapon, trTime, effect });
+			Trails.push_back({ weapon, trTime, effect, effect->def, effect->msecBegin });
+	}
+
+	// A map restart wipes the effect pool under us, and the slot may already hold another effect.
+	bool Q3Missiles::Alive(const Q3MissileTrail& trail)
+	{
+		return trail.effect && trail.effect->def == trail.def && trail.effect->msecBegin == trail.msecBegin;
 	}
 
 	// FX_StopEffectNonRecursive: ends the looping, which drops the reference it held, then our own. The plasma's
 	// elements are removed with it, through FX_ThroughWithEffect.
 	void Q3Missiles::Stop(Q3MissileTrail& trail)
 	{
-		if (!trail.effect)
-			return;
-
+		const bool alive = Alive(trail);
 		FxEffect* effect = trail.effect;
 		trail.effect = nullptr;
+		if (!alive)
+			return;
 
 		for (long status = effect->status; status & FX_STATUS_LOOPING; status = effect->status)
 		{
