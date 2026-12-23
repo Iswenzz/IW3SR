@@ -53,6 +53,15 @@ namespace IW3SR
 	//   0046a956: e8 25 f8 ff ff   call 0x46a180   (CL_Vid_Restart_f)
 	constexpr uintptr_t DownloadRestartSite = 0x46A956;
 
+	// DB_TryLoadXFile's one call to the helper that looks in the mod folder, which takes nothing but
+	// "mod" from it:
+	//   0048a9e6: e8 b5 fd ff ff   call 0x48a7a0
+	constexpr uintptr_t OpenModSite = 0x48A9E6;
+
+	// CL_DownloadsComplete with every file in, ahead of its test of cls.gameDirChanged:
+	//   0046a9a8: e8 93 5d 09 00   call 0x500740   (Com_SyncThreads)
+	constexpr uintptr_t DownloadsCompleteSite = 0x46A9A8;
+
 	// CL_SetupForNewServerMap loads the next map's loading screen before the gamestate has said whether
 	// that map is even on disk, then names it to the UI. For a map still to be downloaded the connect
 	// screen draws a loading screen that does not exist:
@@ -84,6 +93,17 @@ namespace IW3SR
 	constexpr uintptr_t ModFastFileAddress = 0xCC9D13C;		// gfxCfg.modFastFileName
 	constexpr uintptr_t InUpdateFrameAddress = 0xD5EC422;	// set around every SCR_UpdateScreen
 
+	constexpr uintptr_t GameDirVarAddress = 0xCB199A4;		// fs_gameDirVar
+	constexpr uintptr_t ServerRunningAddress = 0x1435D60;	// com_sv_running
+	constexpr uintptr_t ReferencedCountAddress = 0xCB1DCC4; // fs_numServerReferencedFFs
+	constexpr uintptr_t ReferencedNamesAddress = 0xCB1BAC0; // fs_serverReferencedFFNames
+	constexpr int MaxReferencedZones = 32;
+
+	constexpr int ModZoneType = 1; // XZone's folder: 0 zone, 1 fs_game, 2 usermaps
+
+	static Function<void()> Com_SyncThreads = 0x500740;
+	static Function<const char*()> Sys_DefaultInstallPath = 0x572CE0;
+
 	constexpr int SndKeepReverb = 1; // SND_StopSounds flag, what CL_Vid_Restart_f passes (0x46a280)
 
 	// Runs on every CreateFileA in the process, and the names are ASCII, so no locale-aware tolower.
@@ -95,6 +115,36 @@ namespace IW3SR
 	static bool EqualsNoCase(std::string_view left, std::string_view right)
 	{
 		return std::ranges::equal(left, right, [](char a, char b) { return Lower(a) == Lower(b); });
+	}
+
+	static bool SamePath(std::string_view left, std::string_view right)
+	{
+		const auto fold = [](char value) { return value == '\\' ? '/' : Lower(value); };
+
+		return std::ranges::equal(left, right, {}, fold, fold);
+	}
+
+	static uint64_t WriteTime(const std::string& path)
+	{
+		WIN32_FILE_ATTRIBUTE_DATA data = {};
+		if (path.empty() || !GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &data))
+			return 0;
+
+		return static_cast<uint64_t>(data.ftLastWriteTime.dwHighDateTime) << 32 | data.ftLastWriteTime.dwLowDateTime;
+	}
+
+	// Whether the server lists the fastfile, in sv_referencedFFNames.
+	static bool IsReferenced(std::string_view zone)
+	{
+		const auto names = reinterpret_cast<const char* const*>(ReferencedNamesAddress);
+		const int count = std::min(Memory::Get<int>(ReferencedCountAddress), MaxReferencedZones);
+
+		for (int i = 0; i < count; i++)
+		{
+			if (names[i] && SamePath(names[i], zone))
+				return true;
+		}
+		return false;
 	}
 
 	static bool HasLayerPrefix(std::string_view name)
@@ -199,7 +249,8 @@ namespace IW3SR
 	// never references a name that is not already under zone/<language>.
 	int GZones::FileSize(const char* name, int size)
 	{
-		if (size || !name || !*name)
+		// One the mod folder lacks has to be downloaded, whatever sits under that name elsewhere.
+		if (size || !name || !*name || FindModZone(name))
 			return size;
 
 		const std::string file = std::string(name) + ".ff";
@@ -268,6 +319,82 @@ namespace IW3SR
 		Memory::CALL(VidRestartSite, reinterpret_cast<uintptr_t>(&GZones::VidRestart));
 		Memory::CALL(ComRestartSite, reinterpret_cast<uintptr_t>(&GZones::ComRestart));
 		Memory::CALL(DownloadRestartSite, reinterpret_cast<uintptr_t>(&GZones::DownloadRestart));
+	}
+
+	// A mod's own common_mp, code_post_gfx_mp and their localized halves load instead of the stock ones, as
+	// CoD4X does it (CoD4x_Client_pub/src/xassets.c:576).
+	void GZones::PatchModZones()
+	{
+		if (Patch::UseCoD4X)
+			return;
+
+		Memory::CALL(OpenModSite, ASM_LOAD(DB_OpenModXFile_h));
+		Memory::CALL(DownloadsCompleteSite, reinterpret_cast<uintptr_t>(&GZones::DownloadsComplete));
+	}
+
+	ModZone* GZones::FindModZone(std::string_view name)
+	{
+		const auto zone =
+			std::ranges::find_if(ModZones, [name](const ModZone& zone) { return EqualsNoCase(zone.Name, name); });
+
+		return zone != ModZones.end() ? &*zone : nullptr;
+	}
+
+	// Empty when it has to be the stock file: no mod, or a server that does not list the mod's. A demo has no
+	// list of its own, only what the last server left behind.
+	std::string GZones::ModZonePath(const ModZone& zone)
+	{
+		const dvar_s* game = Memory::Get<dvar_s*>(GameDirVarAddress);
+		if (!game || !game->current.string || !*game->current.string)
+			return {};
+
+		const std::string name = std::format("{}/{}", game->current.string, zone.Name);
+		if (client_ui->connectionState >= CA_CONNECTED && !clc.demoplaying && !IsReferenced(name))
+			return {};
+
+		return std::format("{}/{}.ff", Sys_DefaultInstallPath(), name);
+	}
+
+	// On the loader thread. False sends the zone on to retail's own search, which ends at the stock file.
+	bool GZones::OpenModZone(const char* name, HANDLE* handle, int* type)
+	{
+		ModZone* zone = FindModZone(name);
+		if (!zone)
+			return false;
+
+		const std::string path = ModZonePath(*zone);
+		zone->Loaded = WriteTime(path);
+		if (!zone->Loaded)
+			return false;
+
+		const HANDLE file = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+			FILE_FLAG_OVERLAPPED | FILE_FLAG_NO_BUFFERING, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			zone->Loaded = 0;
+			return false;
+		}
+		*handle = file;
+		*type = ModZoneType;
+
+		Com_PrintMessage(CON_CHANNEL_FILES, std::format("Loading the mod's own fastfile '{}'\n", path).c_str(), 0);
+		return true;
+	}
+
+	// Retail only reloads the fastfiles when fs_game changed, and two servers can run the same mod with and
+	// without these files. CoD4X reloads on every connect instead (cl_main.c:5690). A listen server never
+	// gets to the reload, and would leave the flag set for the next connect.
+	void GZones::DownloadsComplete()
+	{
+		Com_SyncThreads();
+
+		const dvar_s* hosting = Memory::Get<dvar_s*>(ServerRunningAddress);
+		if (hosting && hosting->current.enabled)
+			return;
+
+		if (std::ranges::any_of(ModZones,
+				[](const ModZone& zone) { return WriteTime(ModZonePath(zone)) != zone.Loaded; }))
+			Memory::Set<int>(GameDirChangedAddress, 1);
 	}
 
 	// IzFF's linker keeps a world past 128 MB of vertices in block 5, which no stock zone sizes, so a
@@ -383,6 +510,7 @@ namespace IW3SR
 		PatchFileSize();
 		PatchUsermapSearch();
 		PatchGameDirRestart();
+		PatchModZones();
 		PatchMapLoad();
 
 		// Registered here rather than at renderer init, where the first batch is already loading.

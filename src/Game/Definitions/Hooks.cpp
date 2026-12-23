@@ -586,6 +586,30 @@ namespace IW3SR
 		a.ret();
 	}
 
+	// Retail's helper takes the zone name in eax, then where the handle and the folder it came from go.
+	ASM_FUNCTION(DB_OpenModXFile_h)
+	{
+		Label done = a.newLabel();
+
+		a.push(x86::eax);						// the name, for retail's own helper
+		a.push(x86::dword_ptr(x86::esp, 0x0C)); // type
+		a.push(x86::dword_ptr(x86::esp, 0x0C)); // handle
+		a.push(x86::eax);
+		a.call(GZones::OpenModZone);
+		a.add(x86::esp, 0x0C);
+		a.pop(x86::ecx);
+
+		a.test(x86::al, x86::al);
+		a.jnz(done);
+
+		a.mov(x86::eax, x86::ecx);
+		a.mov(x86::edx, 0x48A7A0);
+		a.jmp(x86::edx);
+
+		a.bind(done);
+		a.ret();
+	}
+
 	// LoadMapLoadscreen takes the map in eax.
 	ASM_FUNCTION(LoadMapLoadscreen_h)
 	{
