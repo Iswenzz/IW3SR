@@ -33,7 +33,7 @@ namespace IW3SR
 		Com_ClientDObjClearAllSkel = 0x500F70;
 
 	Function<void(int localClientNum)>
-		Key_ClearStates = Signature(0x468500);
+		Key_ClearStates = 0x468500;
 
 	Function<void(int localClientNum)>
 		CL_ClearState = ASM_LOAD(CL_ClearState);
