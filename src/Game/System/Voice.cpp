@@ -281,7 +281,7 @@ namespace IW3SR
 	}
 
 	// Direction of the talker from the view, clockwise from straight ahead. None when they are not in this
-	// client's snapshot, since their position is only known while they are.
+	// client's snapshot, since their position is only known while they are, or when it is not a number.
 	static std::optional<float> TalkerAzimuth(int talker)
 	{
 		if (!cgs || !cgs->snap || !cg_entities || talker == cgs->clientNum)
@@ -299,7 +299,8 @@ namespace IW3SR
 
 		if (forward * forward + right * right < CentreDistance * CentreDistance)
 			return {};
-		return std::atan2(right, forward);
+		const float azimuth = std::atan2(right, forward);
+		return std::isfinite(azimuth) ? std::optional(azimuth) : std::nullopt;
 	}
 
 	// Ultra-wideband reads narrowband and wideband packets too, leaving the bands they lack empty. A stereo
@@ -633,8 +634,10 @@ namespace IW3SR
 
 		if (Relay)
 		{
+			if (size <= HeaderSize)
+				return;
 			const uint8_t codecByte = data[0] & ~Positional;
-			if (size <= HeaderSize || codecByte > static_cast<uint8_t>(VoiceCodec::Opus))
+			if (codecByte > static_cast<uint8_t>(VoiceCodec::Opus))
 				return;
 
 			codec = static_cast<VoiceCodec>(codecByte);
