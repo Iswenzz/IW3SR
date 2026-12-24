@@ -305,6 +305,19 @@ namespace IW3SR
 		return !name.contains("updates") && !name.contains("cod4update") && !name.contains("..");
 	}
 
+	// A name with bytes the system's code page has no character for throws when it becomes a path.
+	static bool IsReadable(const std::string& name)
+	{
+		try
+		{
+			return !std::filesystem::path(name).empty();
+		}
+		catch (const std::system_error&)
+		{
+			return false;
+		}
+	}
+
 	// Mods and maps are all a server has to send, so nothing else can be written: not a config, a DLL or a demo.
 	// The engine passes the absolute path it built itself, everything else is relative to the game folder.
 	bool GDownload::IsLocalAllowed(std::string_view path)
@@ -333,7 +346,7 @@ namespace IW3SR
 			name.erase(name.size() - 4);
 
 		return (name.starts_with("mods/") || name.starts_with("usermaps/"))
-			&& (name.ends_with(".iwd") || name.ends_with(".ff"));
+			&& (name.ends_with(".iwd") || name.ends_with(".ff")) && IsReadable(name);
 	}
 
 	// The svc_download path, which the redirect hook above never sees. Retail's CL_BeginDownload is

@@ -275,6 +275,7 @@ namespace IW3SR
 	}
 
 	bool Assets::ZoneExists(const std::string& name)
+	try
 	{
 		if (name.empty())
 			return false;
@@ -286,6 +287,11 @@ namespace IW3SR
 
 		return DB_FileExists(name.c_str(), DB_PATH_ZONE) || DB_FileExists(name.c_str(), DB_PATH_MAIN)
 			|| DB_FileExists(name.c_str(), DB_PATH_USERMAPS);
+	}
+	// A name with bytes the system's code page has no character for cannot become a path.
+	catch (const std::system_error&)
+	{
+		return false;
 	}
 
 	bool Assets::IsReserved(const std::string& name)

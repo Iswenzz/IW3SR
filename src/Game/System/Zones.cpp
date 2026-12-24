@@ -248,6 +248,7 @@ namespace IW3SR
 	// engine already found keeps whatever it found and a stock session is untouched - a retail server
 	// never references a name that is not already under zone/<language>.
 	int GZones::FileSize(const char* name, int size)
+	try
 	{
 		// One the mod folder lacks has to be downloaded, whatever sits under that name elsewhere.
 		if (size || !name || !*name || FindModZone(name))
@@ -278,6 +279,11 @@ namespace IW3SR
 		if (GetEnvironmentVariableA("LOCALAPPDATA", local, MAX_PATH))
 			return measure(std::filesystem::path(local) / CoD4XZonePath / file);
 
+		return 0;
+	}
+	// A name with bytes the system's code page has no character for cannot become a path.
+	catch (const std::system_error&)
+	{
 		return 0;
 	}
 

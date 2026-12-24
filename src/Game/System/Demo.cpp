@@ -491,6 +491,7 @@ namespace IW3SR
 	}
 
 	std::filesystem::path Demo::Resolve(const std::string& name, bool fullpath)
+	try
 	{
 		std::filesystem::path file = name;
 		if (file.extension().string() != DemoExtension)
@@ -517,6 +518,11 @@ namespace IW3SR
 			if (std::filesystem::exists(relative, ec))
 				return relative;
 		}
+		return {};
+	}
+	// A name with bytes the system's code page has no character for cannot become a path.
+	catch (const std::system_error&)
+	{
 		return {};
 	}
 

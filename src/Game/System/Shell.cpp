@@ -327,6 +327,7 @@ namespace IW3SR
 	// The base engine only ever reads a demo out of the search path, so the absolute path the shell
 	// hands over is played by name when it already sits in a demos folder and copied in when not.
 	bool GShell::Play(const std::string& demo)
+	try
 	{
 		if (demo.empty())
 		{
@@ -388,6 +389,12 @@ namespace IW3SR
 			std::format("Copied the demo into {}\n", folders.front().string()).c_str(), 0);
 
 		Cmd_ExecuteSingleCommand(0, 0, std::format("demo \"{}\"\n", target.filename().string()).c_str());
+		return true;
+	}
+	// A name with bytes the system's code page has no character for cannot become a path.
+	catch (const std::system_error&)
+	{
+		Com_PrintMessage(CON_CHANNEL_ERROR, std::format("^1Demo not found: {}\n", demo).c_str(), 0);
 		return true;
 	}
 
