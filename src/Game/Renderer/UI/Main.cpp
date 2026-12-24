@@ -408,7 +408,8 @@ namespace IW3SR::UC
 		}
 		if (ImGui::BeginSection("Client"))
 		{
-			bool allow = UI::Serialized.empty() ? true : UI::Serialized.value("CoD4X", true);
+			const auto saved = UI::Serialized.find("CoD4X");
+			bool allow = saved == UI::Serialized.end() || !saved->is_boolean() || saved->get<bool>();
 
 			ImGui::Property("Use CoD4X");
 			if (ImGui::Switch("##cod4x", &allow))
