@@ -291,7 +291,8 @@ namespace IW3SR
 		{
 			const int time = clients->clientArchive[(clients->clientArchiveIndex + ArchiveSize - 1 - i) % ArchiveSize]
 								 .serverTime;
-			if (!time || time > cgs->time)
+			// The file can hold any time, and two far apart would subtract to a small one.
+			if (time <= 0 || time > cgs->time)
 				continue;
 			if (previous > time && previous - time < static_cast<int>(counts.size()))
 			{
