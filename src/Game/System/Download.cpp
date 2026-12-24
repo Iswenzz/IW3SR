@@ -609,6 +609,13 @@ namespace IW3SR
 			return;
 		}
 
+		// Without checksums the size is all there is to tell the file from an error page.
+		if (Checksums.length < 1 && Web->Count.load() != Size)
+		{
+			RefuseWeb(DownloadRequest::WebFailed, std::format("The HTTP copy of {} has the wrong size.", localName));
+			return;
+		}
+
 		std::error_code error;
 		MoveIntoPlace(Resolve(TempName), Resolve(localName), error);
 
