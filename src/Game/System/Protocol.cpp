@@ -12,6 +12,8 @@
 // one carries a second configstring table plus long names and clantags. Snapshots are protocol
 // agnostic. A server offers it by tagging its challengeResponse with "xproto" (cl_main.c:3644).
 
+using namespace asmjit;
+
 namespace IW3SR
 {
 	// "cod" on a stock server, "cod<protocol> " and the asset counts on an extended one
@@ -150,6 +152,36 @@ namespace IW3SR
 
 	static uintptr_t OriginThunk = 0;
 	static bool OriginArmed = false;
+
+	// Retail uses what it reads from a snapshot as an index before it looks whether the message had it: how many
+	// fields of a HUD element and of the player state follow, and which entity and client come next.
+	//   0050703a: e8 31 e2 ff ff              call 0x505270 (MSG_ReadBits, 6 bits)
+	//   005071c6: e8 a5 e0 ff ff              call 0x505270 (8 bits)
+	//   00472f2a: 8b 7e 24 81 ff ff 03 00 00  mov edi,[esi+0x24]; cmp edi,0x3ff
+	//   004733c1: 8b 4e 1c 3b 4e 14           mov ecx,[esi+0x1c]; cmp ecx,[esi+0x14]
+	constexpr uintptr_t HudFieldCountSite = 0x50703A;
+	constexpr uintptr_t PlayerFieldCountSite = 0x5071C6;
+	constexpr uintptr_t ReadBitsTarget = 0x505270;
+	constexpr uintptr_t EntityNumberSite = 0x472F2A;
+	constexpr uintptr_t ClientNumberSite = 0x4733C1;
+
+	static const std::vector<uint8_t> StockEntityNumber = { 0x8B, 0x7E, 0x24, 0x81, 0xFF, 0xFF, 0x03, 0x00, 0x00 };
+	static const std::vector<uint8_t> StockClientNumber = { 0x8B, 0x4E, 0x1C, 0x3B, 0x4E, 0x14 };
+
+	// The entity's type and the client's field count are only checked against their highest value. Out of data they
+	// read as negative, so the jumps become the unsigned ones.
+	//   00506f17: 7e 05   jle 0x506f1e
+	//   00506d58: 7e 10   jle 0x506d6a
+	constexpr uintptr_t EntityTypeSite = 0x506F17;
+	constexpr uintptr_t ClientFieldCountSite = 0x506D58;
+	constexpr uint8_t JumpLessEqual = 0x7E;
+	constexpr uint8_t JumpBelowEqual = 0x76;
+
+	// The last field a HUD element can name, how many the player state has, and the number that ends the entities.
+	constexpr int HudCountBits = 6;
+	constexpr int LastHudField = 39;
+	constexpr int PlayerFields = 141;
+	constexpr int EntitiesEnd = 1023;
 
 	// An extended server leaves clientState_s::name empty and sends names as svc_configclient records
 	// instead (sv_snapshot.c:339). CG_SetNextSnap announces a rename whenever that field disagrees with
@@ -562,6 +594,87 @@ namespace IW3SR
 		return true;
 	}
 
+	// CL_ParseSnapshot drops a snapshot whose message ended early, as it does for a bad delta.
+	static void EndMessage(msg_t* msg)
+	{
+		msg->overflowed = 1;
+		msg->cursize = msg->readcount;
+		msg->splitSize = 0;
+	}
+
+	static int ReadFieldCount(msg_t* msg, int bits)
+	{
+		const int count = ReadBits(msg, bits);
+		if (count >= 0 && count <= (bits == HudCountBits ? LastHudField : PlayerFields))
+			return count;
+
+		EndMessage(msg);
+		return 0;
+	}
+
+	static void CheckNumber(msg_t* msg, int last)
+	{
+		if (msg->lastRefEntity >= 0 && msg->lastRefEntity <= last)
+			return;
+
+		EndMessage(msg);
+		msg->lastRefEntity = last;
+	}
+
+	// MSG_ReadBits: the message in esi, the number of bits on the stack.
+	ASM_FUNCTION(ReadFieldCount_h)
+	{
+		a.push(x86::dword_ptr(x86::esp, 0x04));
+		a.push(x86::esi);
+		a.call(ReadFieldCount);
+		a.add(x86::esp, 0x08);
+		a.ret();
+	}
+
+	ASM_FUNCTION(EntityNumber_h)
+	{
+		a.push(EntitiesEnd);
+		a.push(x86::esi);
+		a.call(CheckNumber);
+		a.add(x86::esp, 0x08);
+		a.mov(x86::edi, x86::dword_ptr(x86::esi, 0x24));
+		a.cmp(x86::edi, EntitiesEnd);
+		a.ret();
+	}
+
+	ASM_FUNCTION(ClientNumber_h)
+	{
+		a.push(MaxClients - 1);
+		a.push(x86::esi);
+		a.call(CheckNumber);
+		a.add(x86::esp, 0x08);
+		a.mov(x86::ecx, x86::dword_ptr(x86::esi, 0x1C));
+		a.cmp(x86::ecx, x86::dword_ptr(x86::esi, 0x14));
+		a.ret();
+	}
+
+	static void WriteSnapshotChecks(bool checked)
+	{
+		const uintptr_t fieldCount = checked ? ASM_LOAD(ReadFieldCount_h) : ReadBitsTarget;
+		Memory::CALL(HudFieldCountSite, fieldCount);
+		Memory::CALL(PlayerFieldCountSite, fieldCount);
+
+		if (checked)
+		{
+			Memory::CALL(EntityNumberSite, ASM_LOAD(EntityNumber_h));
+			Memory::NOP(EntityNumberSite + 5, static_cast<int>(StockEntityNumber.size()) - 5);
+			Memory::CALL(ClientNumberSite, ASM_LOAD(ClientNumber_h));
+			Memory::NOP(ClientNumberSite + 5, static_cast<int>(StockClientNumber.size()) - 5);
+		}
+		else
+		{
+			Memory::Write(EntityNumberSite, StockEntityNumber);
+			Memory::Write(ClientNumberSite, StockClientNumber);
+		}
+		Memory::Set<uint8_t>(EntityTypeSite, checked ? JumpBelowEqual : JumpLessEqual);
+		Memory::Set<uint8_t>(ClientFieldCountSite, checked ? JumpBelowEqual : JumpLessEqual);
+	}
+
 	// Not every extended protocol sends them. A protocol 17 demo's first baseline is twelve bytes
 	// shorter than a 21 one for the same three origin components, so with the raw reads armed the
 	// gamestate drifts inside that baseline. Every version from 19 up reads correctly with them on.
@@ -763,7 +876,10 @@ namespace IW3SR
 		ServerCommandThunk = ASM_LOAD(CL_ServerCommand_h);
 
 		if (!Patch::UseCoD4X)
+		{
 			Memory::CALL(PureChecksumsSite, reinterpret_cast<uintptr_t>(&GProtocol::PureChecksums));
+			WriteSnapshotChecks(true);
+		}
 
 		AllowedLast = UsingExtended();
 		Publish();
@@ -788,6 +904,7 @@ namespace IW3SR
 		WriteConnectedState(CA_SENDINGSTATS);
 		WriteSendInterval(ConnectedSendInterval);
 		Memory::CALL(PureChecksumsSite, PureChecksumsTarget);
+		WriteSnapshotChecks(false);
 	}
 
 	// Stock sends "@ <checksums> <total>", which is also what CoD4X sends a legacy server.
@@ -1011,7 +1128,7 @@ namespace IW3SR
 
 		float value = 0.0f;
 		std::memcpy(&value, &bits, sizeof(value));
-		return value;
+		return std::isfinite(value) ? value : 0.0f;
 	}
 
 	// An extended server leaves clientState_s::name empty, so every stock reader of it draws a blank.
