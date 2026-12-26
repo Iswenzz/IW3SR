@@ -84,7 +84,6 @@ namespace IW3SR
 
 		AllowMultipleInstances();
 		AllowVoiceWithoutMicrophone();
-		DisablePunkbuster();
 		SkipImproperQuitPrompt();
 		SkipOptimalSettingsPrompt();
 		WidenColorEscapes();
@@ -126,6 +125,7 @@ namespace IW3SR
 		Memory::NOP(0x46B8D0, 10);
 		Memory::NOP(0x46A919, 5);
 
+		DisablePunkbuster();
 		FixDownloadRate();
 		DisableAimAssistTargets();
 		GLighting::Initialize();
@@ -266,6 +266,7 @@ namespace IW3SR
 	// CoD4X calls the retail loaders and initializers at these same addresses, so the one patch covers
 	// both WinMains. What raises MPUI_NOPUNKBUSTER is the initializer answering failure, and CoD4X
 	// raises it whenever cl_punkbuster or sv_punkbuster is set, which an archived config leaves on.
+	// Left on, pbsv.dll keeps retrying pbcls.dll, which imports a DirectDrawCreate our ddraw.dll lacks.
 	void Patch::DisablePunkbuster()
 	{
 		// Each loader returns its own error code instead of running.
