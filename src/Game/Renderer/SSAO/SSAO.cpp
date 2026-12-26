@@ -5,6 +5,8 @@
 #include "Game/Renderer/Renderer.hpp"
 #include "Game/System/Dvar.hpp"
 
+#include <d3dcompiler.h>
+
 namespace IW3SR
 {
 	// Nearer than this is the view model, which would only darken itself.

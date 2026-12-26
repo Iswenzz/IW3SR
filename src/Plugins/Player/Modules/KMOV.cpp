@@ -15,27 +15,23 @@ namespace IW3SR::Addons
 {
 	KMOV::KMOV() : Module("sr.player.kmov", "Player", "KMOV")
 	{
-		NodeLT.Element = Text("0", FONT_SPACERANGER, 20, -100, 2, { 1, 1, 1, 1 });
-		NodeLT.Element.SetRectAlignment(Horizontal::Left, Vertical::Bottom);
-		NodeLT.Element.SetAlignment(Alignment::Left, Alignment::Bottom);
+		NodeLT.Element = Text("0", FONT_SPACERANGER, 20, -47, 2, { 1, 1, 1, 1 });
+		NodeLT.Element.SetAnchor(Anchors::BottomLeft);
 		NodeLT.Element.Skew.y = -0.1f;
 		NodeLT.Type = NodeEnum::Player;
 
-		NodeLB.Element = Text("0", FONT_SPACERANGER, 20, -75, 2, { 1, 1, 1, 1 });
-		NodeLB.Element.SetRectAlignment(Horizontal::Left, Vertical::Bottom);
-		NodeLB.Element.SetAlignment(Alignment::Left, Alignment::Bottom);
+		NodeLB.Element = Text("0", FONT_SPACERANGER, 20, -22, 2, { 1, 1, 1, 1 });
+		NodeLB.Element.SetAnchor(Anchors::BottomLeft);
 		NodeLB.Element.Skew.y = -0.1f;
 		NodeLB.Type = NodeEnum::Timer;
 
-		NodeRT.Element = Text("0", FONT_SPACERANGER, -20, -185, 2, { 0, 1, 1, 1 });
-		NodeRT.Element.SetRectAlignment(Horizontal::Right, Vertical::Bottom);
-		NodeRT.Element.SetAlignment(Alignment::Right, Alignment::Bottom);
+		NodeRT.Element = Text("0", FONT_SPACERANGER, -20, -132, 2, { 0, 1, 1, 1 });
+		NodeRT.Element.SetAnchor(Anchors::BottomRight);
 		NodeRT.Element.Skew.y = 0.1f;
 		NodeRT.Type = NodeEnum::FPS;
 
-		NodeRB.Element = Text("0", FONT_SPACERANGER, -20, -160, 2, { 1, 1, 1, 1 });
-		NodeRB.Element.SetRectAlignment(Horizontal::Right, Vertical::Bottom);
-		NodeRB.Element.SetAlignment(Alignment::Right, Alignment::Bottom);
+		NodeRB.Element = Text("0", FONT_SPACERANGER, -20, -107, 2, { 1, 1, 1, 1 });
+		NodeRB.Element.SetAnchor(Anchors::BottomRight);
 		NodeRB.Element.Skew.y = 0.1f;
 		NodeRB.Type = NodeEnum::Velocity;
 	}

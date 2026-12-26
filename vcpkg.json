@@ -13,8 +13,7 @@
 		"dx9": {
 			"description": "Build DX9",
 			"dependencies": [
-				{ "name": "imgui", "features": ["dx9-binding"] },
-				"dxsdk-d3dx"
+				{ "name": "imgui", "features": ["dx9-binding"] }
 			]
 		},
 		"cef": {
@@ -37,12 +36,12 @@
 		"opus",
 		"polyhook2",
 		"sentry-native",
-		"speex"
+		"speex",
+		"stb"
 	],
 	"overrides": [
 		{ "name": "cef", "version": "149.0.6" },
 		{ "name": "curl", "version": "8.14.1" },
-        { "name": "dxsdk-d3dx", "version": "9.29.952.8#7" },
 		{ "name": "glm", "version": "1.0.1#2" },
         { "name": "imgui", "version": "1.92.8" },
         { "name": "implot", "version": "0.16#1" },
@@ -53,6 +52,7 @@
 		{ "name": "opus", "version": "1.5.2#1" },
         { "name": "polyhook2", "version": "2024-02-08" },
         { "name": "sentry-native", "version": "0.12.1" },
-		{ "name": "speex", "version": "1.2.1#1" }
+		{ "name": "speex", "version": "1.2.1#1" },
+		{ "name": "stb", "version": "2023-04-11#1" }
     ]
 }

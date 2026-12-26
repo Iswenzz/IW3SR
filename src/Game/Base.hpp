@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine/Common.hpp"
 
-#include "Engine/Backend/DX9/Common.hpp"
+#include "Engine/Backend/DX9/Base.hpp"
 #include "Engine/Core/Browser/Browser.hpp"
 #include "Engine/Core/Memory/PointerSwap.hpp"
 

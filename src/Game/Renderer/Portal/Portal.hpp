@@ -18,7 +18,7 @@ namespace IW3SR
 	// Offscreen colour buffer holding one portal's view of the far side.
 	struct PortalTarget
 	{
-		Ref<Texture> Color = nullptr;
+		Ref<RHI::Texture> Color = nullptr;
 		vec2 Size{};
 	};
 

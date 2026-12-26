@@ -92,7 +92,6 @@ install(DIRECTORY
 
 install(FILES
 	${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/sentry-native/crashpad_handler.exe
-	${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/d3dx9_43.dll
 	${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/zlib1.dll
 	DESTINATION ${COD4}/iw3sr/Bin)
 

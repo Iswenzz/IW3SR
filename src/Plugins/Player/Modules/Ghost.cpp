@@ -32,8 +32,7 @@ namespace IW3SR::Addons
 	Ghost::Ghost() : Module("sr.player.ghost", "Player", "Ghost")
 	{
 		DeltaText = Text("+0.00", FONT_SPACERANGER, 0, 60, 1.4, { 1, 1, 1, 1 });
-		DeltaText.SetRectAlignment(Horizontal::Center, Vertical::Center);
-		DeltaText.SetAlignment(Alignment::Center, Alignment::Top);
+		DeltaText.SetAnchor(Anchors::Center, Anchors::Top);
 
 		ShowDelta = true;
 		ShowLabel = true;

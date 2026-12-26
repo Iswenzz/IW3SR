@@ -6,9 +6,8 @@ namespace IW3SR::Addons
 {
 	Movements::Movements() : Module("sr.player.movements", "Player", "Movements")
 	{
-		BhopText = Text("BHOP", FONT_SPACERANGER, -35, 8, 0.8, { 1, 1, 1, 1 });
-		BhopText.SetRectAlignment(Horizontal::Center, Vertical::Center);
-		BhopText.SetAlignment(Alignment::Center, Alignment::Bottom);
+		BhopText = Text("BHOP", FONT_SPACERANGER, -35, 19, 0.8, { 1, 1, 1, 1 });
+		BhopText.SetAnchor(Anchors::Center, Anchors::Top);
 
 		KeyBhop = Bind(Key_Space);
 		KeyBhopToggle = Bind(Input_None);

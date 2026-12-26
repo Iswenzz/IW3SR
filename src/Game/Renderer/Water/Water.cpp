@@ -468,45 +468,37 @@ namespace IW3SR
 
 		Restore();
 
-		TextureSpecification spec;
-		spec.ID = "water_reflection";
-		spec.Size = size;
-		spec.Level = 1;
-		spec.Usage = TextureUsage::RenderTarget;
-		spec.Pool = TexturePool::Default;
-
-		AssetManager::Remove(spec.ID);
-		Target = Texture::Create(spec);
+		Target = Renderer::Device()->CreateTexture({ .Name = "water_reflection",
+			.Format = RHI::Format::BGRA8,
+			.Width = static_cast<uint32_t>(size.x),
+			.Height = static_cast<uint32_t>(size.y),
+			.Use = RHI::TextureUse_Sampled | RHI::TextureUse_Target });
 		TargetSize = size;
-
-		// A failed create falls back to the default texture, which is not this size.
-		if (!Target || Target->GetSize() != size)
-		{
-			Target = nullptr;
-			return false;
-		}
-		return true;
+		return Target != nullptr;
 	}
 
 	// The corner the pass drew into, copied into the whole target (GPortal::Capture).
 	bool GWater::Capture()
 	{
 		const auto& frame = gfx_renderTargets[R_RENDERTARGET_FRAME_BUFFER];
-		const auto texture = std::static_pointer_cast<DX9Texture>(Target);
-
-		if (!frame.surface.color || !texture || !texture->Surface)
+		if (!frame.surface.color || !Target)
 			return false;
 
-		uint32_t bound = GPortal::Unbind(texture->Data);
+		auto* const texture = static_cast<IDirect3DTexture9*>(Target->Native());
+		RHI::ComPtr<IDirect3DSurface9> surface;
+		if (!texture || FAILED(texture->GetSurfaceLevel(0, &surface)))
+			return false;
+
+		uint32_t bound = GPortal::Unbind(texture);
 
 		const RECT source = { 0, 0, static_cast<LONG>(TargetSize.x), static_cast<LONG>(TargetSize.y) };
 		const bool copied =
-			SUCCEEDED(dx->device->StretchRect(frame.surface.color, &source, texture->Surface, nullptr, D3DTEXF_LINEAR));
+			SUCCEEDED(dx->device->StretchRect(frame.surface.color, &source, surface.Get(), nullptr, D3DTEXF_LINEAR));
 
 		for (uint32_t slot = 0; bound; slot++, bound >>= 1)
 		{
 			if (bound & 1)
-				dx->device->SetTexture(slot, texture->Data);
+				dx->device->SetTexture(slot, texture);
 		}
 		return copied;
 	}
@@ -515,15 +507,15 @@ namespace IW3SR
 	// the reflection was drawn for. Materials share the image, so all the originals are taken first.
 	void GWater::Bind(float height)
 	{
-		const auto texture = std::static_pointer_cast<DX9Texture>(Target);
-		if (!texture || !texture->Data || Swapped)
+		auto* const texture = Target ? static_cast<IDirect3DTexture9*>(Target->Native()) : nullptr;
+		if (!texture || Swapped)
 			return;
 
 		for (WaterSurface& surface : Surfaces)
 			surface.Original = surface.Image->texture.map;
 		for (WaterSurface& surface : Surfaces)
 		{
-			surface.Image->texture.map = texture->Data;
+			surface.Image->texture.map = texture;
 			*surface.Plane = vec4(height, 1.0f, 0.0f, 0.0f);
 		}
 		Swapped = true;

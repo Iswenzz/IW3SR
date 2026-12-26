@@ -15,3 +15,4 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SOURCES})
 
 # Install
 install(TARGETS Player RUNTIME DESTINATION ${COD4}/iw3sr/Plugins)
+install(FILES Player.plugin.json DESTINATION ${COD4}/iw3sr/Plugins)

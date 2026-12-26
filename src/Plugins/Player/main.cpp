@@ -11,32 +11,37 @@
 #include "Player/Modules/Snap.hpp"
 #include "Player/Modules/Velocity.hpp"
 
-PLUGIN void Initialize()
+class PlayerModule : public PluginModule
 {
-	UI::UpdateContext();
+public:
+	bool Load(PluginContext&, std::string&) override
+	{
+		Modules::Load<CEF>();
+		Modules::Load<CGAZ>();
+		Modules::Load<Discord>();
+		Modules::Load<FPS>();
+		Modules::Load<Ghost>();
+		Modules::Load<KMOV>();
+		Modules::Load<Lagometer>();
+		Modules::Load<Movements>();
+		Modules::Load<Snap>();
+		Modules::Load<Velocity>();
+		return true;
+	}
 
-	Modules::Load<CEF>();
-	Modules::Load<CGAZ>();
-	Modules::Load<Discord>();
-	Modules::Load<FPS>();
-	Modules::Load<Ghost>();
-	Modules::Load<KMOV>();
-	Modules::Load<Lagometer>();
-	Modules::Load<Movements>();
-	Modules::Load<Snap>();
-	Modules::Load<Velocity>();
-}
+	void Unload() override
+	{
+		Modules::Remove("sr.player.cef");
+		Modules::Remove("sr.player.cgaz");
+		Modules::Remove("sr.player.discord");
+		Modules::Remove("sr.player.fps");
+		Modules::Remove("sr.player.ghost");
+		Modules::Remove("sr.player.kmov");
+		Modules::Remove("sr.player.lagometer");
+		Modules::Remove("sr.player.movements");
+		Modules::Remove("sr.player.snap");
+		Modules::Remove("sr.player.velocity");
+	}
+};
 
-PLUGIN void Shutdown()
-{
-	Modules::Remove("sr.player.cef");
-	Modules::Remove("sr.player.cgaz");
-	Modules::Remove("sr.player.discord");
-	Modules::Remove("sr.player.fps");
-	Modules::Remove("sr.player.ghost");
-	Modules::Remove("sr.player.kmov");
-	Modules::Remove("sr.player.lagometer");
-	Modules::Remove("sr.player.movements");
-	Modules::Remove("sr.player.snap");
-	Modules::Remove("sr.player.velocity");
-}
+IZ_PLUGIN(PlayerModule)

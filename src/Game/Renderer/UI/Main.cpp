@@ -179,8 +179,8 @@ namespace IW3SR::UC
 
 	void Main::Reset()
 	{
-		SetRect(DefaultWidth * -0.5f, DefaultHeight * -0.5f, DefaultWidth, DefaultHeight);
-		SetRectAlignment(Horizontal::Center, Vertical::Center);
+		SetRect(0, 0, DefaultWidth, DefaultHeight);
+		SetAnchor(Anchors::Center);
 	}
 
 	void Main::OnRender()
@@ -478,7 +478,7 @@ namespace IW3SR::UC
 		Header("Theme", std::string("Colors") + Dot + "Style" + Dot + "Plots");
 
 		BeginPanel("##theme", { 0, 0 }, PanelColor);
-		if (const auto themes = std::dynamic_pointer_cast<IzEngine::UC::Themes>(UI::GetWindow("Themes")))
+		if (const auto themes = dynamic_cast<IzEngine::UC::Themes*>(UI::GetWindow("Themes")))
 			themes->Content();
 		ImGui::EndChild();
 	}
@@ -508,8 +508,7 @@ namespace IW3SR::UC
 
 		IsReloading = true;
 
-		Plugins::Shutdown();
-		Plugins::Free();
+		PluginManager::UnloadAll();
 		IW3SR::Modules::Serialize();
 
 		std::thread([this] { Compile(); }).detach();
@@ -528,8 +527,8 @@ namespace IW3SR::UC
 			[this]()
 			{
 				IW3SR::Modules::Deserialize();
-				Plugins::Load();
-				Plugins::Initialize();
+				PluginManager::Discover();
+				PluginManager::LoadAll();
 				IsReloading = false;
 			});
 	}

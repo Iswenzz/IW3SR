@@ -242,11 +242,11 @@ namespace IW3SR::UC
 		const float width = ImGui::GetContentRegionAvail().x;
 		const float logoSize = ImClamp(width * 0.35f, 72.0f, 160.0f);
 
-		const Ref<Texture> logo = Texture::Load("Textures/Logo/sr.jpg");
+		const Ref<RHI::Texture> logo = Textures::Load("Textures/Logo/sr.jpg");
 
 		if (logo)
 		{
-			ImGui::Image(std::static_pointer_cast<DX9Texture>(logo)->Data, ImVec2(logoSize, logoSize));
+			ImGui::Image(reinterpret_cast<ImTextureID>(logo->Native()), ImVec2(logoSize, logoSize));
 			ImGui::SameLine(0.0f, padding);
 		}
 		ImGui::BeginGroup();

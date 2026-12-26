@@ -6,7 +6,7 @@ namespace IW3SR::Addons
 	struct EmojiAsset
 	{
 		std::string Path;
-		Ref<Texture> Image;
+		Ref<RHI::Texture> Image;
 	};
 
 	struct EmojiCommand
@@ -49,7 +49,7 @@ namespace IW3SR::Addons
 		int Suggestion = 0;
 		std::mutex SuggestionMutex;
 
-		static const Ref<Texture>& GetImage(EmojiAsset& emoji);
+		static const Ref<RHI::Texture>& GetImage(EmojiAsset& emoji);
 		static std::optional<EmojiQuery> FindQuery(const field_t& field);
 		std::vector<EmojiEntry*> FindSuggestions(const std::string& prefix);
 		void DrawSuggestions();

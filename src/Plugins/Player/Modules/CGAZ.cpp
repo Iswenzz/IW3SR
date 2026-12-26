@@ -123,7 +123,7 @@ namespace IW3SR::Addons
 
 	void CGAZ::DrawAngleYaw(float start, float end, float yaw, const vec4& color)
 	{
-		const auto& scale = UI::Screen.VirtualToFull;
+		const vec2 scale = UI::Screen.Stretch();
 		const vec3 range = Math::AnglesToRange(start, end, yaw, cgs->refdef.tanHalfFovX);
 
 		if (!range.z)

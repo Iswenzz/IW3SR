@@ -39,7 +39,7 @@ namespace IW3SR
 		static void DrawDebug();
 
 	private:
-		static inline Ref<Texture> Target = nullptr;
+		static inline Ref<RHI::Texture> Target = nullptr;
 		static inline vec2 TargetSize{};
 		static inline std::vector<WaterSurface> Surfaces;
 		static inline std::vector<WaterPlane> Planes;

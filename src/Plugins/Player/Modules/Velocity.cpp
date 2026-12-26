@@ -6,21 +6,17 @@ namespace IW3SR::Addons
 	{
 		Graph = Plots();
 
-		VelocityText = Text("0", FONT_SPACERANGER, 0, 2, 1.4, { 0, 1, 1, 1 });
-		VelocityText.SetRectAlignment(Horizontal::Center, Vertical::Top);
-		VelocityText.SetAlignment(Alignment::Center, Alignment::Bottom);
+		VelocityText = Text("0", FONT_SPACERANGER, 0, 21, 1.4, { 0, 1, 1, 1 });
+		VelocityText.SetAnchor(Anchors::Top);
 
-		AverageText = Text("0", FONT_SPACERANGER, 50, 2, 1.4, { 1, 1, 0, 1 });
-		AverageText.SetRectAlignment(Horizontal::Center, Vertical::Top);
-		AverageText.SetAlignment(Alignment::Center, Alignment::Bottom);
+		AverageText = Text("0", FONT_SPACERANGER, 50, 21, 1.4, { 1, 1, 0, 1 });
+		AverageText.SetAnchor(Anchors::Top);
 
-		MaxText = Text("0", FONT_SPACERANGER, 100, 2, 1.4, { 1, 0, 0, 1 });
-		MaxText.SetRectAlignment(Horizontal::Center, Vertical::Top);
-		MaxText.SetAlignment(Alignment::Center, Alignment::Bottom);
+		MaxText = Text("0", FONT_SPACERANGER, 100, 21, 1.4, { 1, 0, 0, 1 });
+		MaxText.SetAnchor(Anchors::Top);
 
-		GroundText = Text("0", FONT_SPACERANGER, -50, 2, 1.4, { 0, 1, 0, 1 });
-		GroundText.SetRectAlignment(Horizontal::Center, Vertical::Top);
-		GroundText.SetAlignment(Alignment::Center, Alignment::Bottom);
+		GroundText = Text("0", FONT_SPACERANGER, -50, 21, 1.4, { 0, 1, 0, 1 });
+		GroundText.SetAnchor(Anchors::Top);
 
 		ShowVelocity = true;
 		ShowAverage = false;

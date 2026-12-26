@@ -3,25 +3,15 @@
 
 namespace IW3SR
 {
+	GText::GText()
+	{
+		SetSizing(Sizing::Fit, Sizing::Fit);
+	}
+
 	GText::GText(const std::string& text, const std::string& font, float x, float y, float size, const vec4& color)
+		: Element2D({ x, y }, vec2(0.0f), color), Value(text), FontName(font), FontSize(size)
 	{
-		Value = text;
-		Position = { x, y };
-		Color = color;
-		FontSize = size;
-		FontName = font;
-	}
-
-	void GText::SetRectAlignment(Horizontal horizontal, Vertical vertical)
-	{
-		HorizontalAlign = horizontal;
-		VerticalAlign = vertical;
-	}
-
-	void GText::SetAlignment(Alignment horizontal, Alignment vertical)
-	{
-		AlignX = horizontal;
-		AlignY = vertical;
+		SetSizing(Sizing::Fit, Sizing::Fit);
 	}
 
 	void GText::SetFont(const std::string& font)
@@ -36,39 +26,39 @@ namespace IW3SR
 
 	void GText::SetResponsiveFont()
 	{
-		if (UI::Size >= 4)
+		const float scale = Draw2D::Screen.PixelsPerUnit();
+
+		if (scale >= 4)
 			SetFont(FONT_EXTRA_BIG);
-		else if (UI::Size >= 3)
+		else if (scale >= 3)
 			SetFont(FONT_BIG);
-		else if (UI::Size >= 2)
+		else if (scale >= 2)
 			SetFont(FONT_NORMAL);
 		else
 			SetFont(FONT_SMALL);
 	}
 
-	void GText::ComputeAlignment(vec2& position)
+	vec2 GText::Measure(const vec2& room)
 	{
-		if (AlignX == Alignment::Center)
-			position.x += -(Size.x / 2.f);
-		else if (AlignX == Alignment::Right)
-			position.x += -Size.x;
+		if (!Font)
+			SetFont(FontName);
 
-		if (AlignY == Alignment::Middle)
-			position.y += Size.y / 2.f;
-		else if (AlignY == Alignment::Bottom)
-			position.y += Size.y;
+		if (FontResponsive)
+			SetResponsiveFont();
+
+		return GDraw2D::TextSize(Value, Font) * FontSize / Draw2D::Screen.PixelsPerUnit();
 	}
 
-	void GText::Menu(const std::string& label, bool open)
+	void GText::Draw()
 	{
-		if (!ImGui::BeginSection(label, open))
-			return;
+		if (!Font)
+			SetFont(FontName);
 
-		ImGui::Property("Position");
-		ImGui::DragFloat2("##position", &Position.x);
-		ImGui::Property("Color");
-		ImGui::ColorEdit4("##color", &Color.x, ImGuiColorEditFlags_Float);
+		GDraw2D::Text(Value, Font, RenderPosition, FontSize, Color);
+	}
 
+	void GText::Properties()
+	{
 		ImGui::Property("Font Size");
 		if (ImGui::InputFloat("##fontsize", &FontSize, 0.1))
 			SetFont(FontName);
@@ -83,31 +73,5 @@ namespace IW3SR
 			FontResponsive = false;
 			SetFont(fonts[FontIndex]);
 		}
-
-		ImGui::ComboAlign(&AlignX, &AlignY);
-		ImGui::ComboAlignRect(&HorizontalAlign, &VerticalAlign);
-
-		ImGui::EndSection();
-	}
-
-	void GText::Render()
-	{
-		if (!Font)
-			SetFont(FontName);
-
-		if (FontResponsive)
-			SetResponsiveFont();
-
-		RenderSize = GDraw2D::TextSize(Value, Font) * FontSize;
-		Size = UI::Screen.RealToVirtual * RenderSize;
-
-		vec2 position = Position;
-		vec2 size = Size;
-
-		ComputeAlignment(position);
-		UI::Screen.Apply(position, HorizontalAlign, VerticalAlign);
-		RenderPosition = position;
-
-		GDraw2D::Text(Value, Font, RenderPosition, FontSize, Color);
 	}
 }

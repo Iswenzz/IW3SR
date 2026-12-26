@@ -203,10 +203,10 @@ namespace IW3SR::Addons
 
 	// Loaded on first draw since there are close to two thousand of them; only the render thread
 	// touches Image.
-	const Ref<Texture>& General::GetImage(EmojiAsset& emoji)
+	const Ref<RHI::Texture>& General::GetImage(EmojiAsset& emoji)
 	{
-		if (!emoji.Image)
-			emoji.Image = Texture::Load(emoji.Path);
+		if (!emoji.Image || !emoji.Image->IsAlive())
+			emoji.Image = Textures::Load(emoji.Path);
 		return emoji.Image;
 	}
 
@@ -272,7 +272,7 @@ namespace IW3SR::Addons
 				selected = static_cast<size_t>(Suggestion);
 		}
 
-		const float icon = 16 * UI::Screen.VirtualToReal.y;
+		const float icon = 16 * UI::Screen.PixelsPerUnit();
 		const float padding = icon / 4;
 		const float rowHeight = icon + padding;
 		const Ref<Font> font = Font::Create({ .ID = FONT_OPENSANS, .Height = static_cast<int>(icon * 0.7f) });
@@ -286,7 +286,7 @@ namespace IW3SR::Addons
 		}
 
 		vec2 position = { sayPosition->current.vector.x, sayPosition->current.vector.y + 24 + 16 + 4 };
-		UI::Screen.Apply(position, Horizontal::Left, Vertical::Top);
+		position *= UI::Screen.PixelsPerUnit();
 
 		const vec2 size = { icon + textSize.x + padding * 3, rowHeight * suggestions.size() + padding };
 		Draw2D::DrawQuad(vec3(position, 0), size, { 0, 0, 0, 0.75f });
@@ -301,7 +301,7 @@ namespace IW3SR::Addons
 			Draw2D::DrawQuad(image, vec2(icon), 0, GetImage(suggestions[i]->second), vec4(1));
 
 			const vec3 text = { image.x + icon + padding, row.y + (rowHeight - textSize.y) / 2, 0 };
-			Draw2D::DrawText(labels[i], font, text, 0, vec4(1), vec2(0));
+			Draw2D::DrawText(labels[i], font, text, vec4(1));
 		}
 	}
 }

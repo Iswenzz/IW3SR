@@ -13,17 +13,16 @@ namespace IW3SR::Addons
 		ColorBackground = { 0, 0, 0, 0.6 };
 
 		TitleText = Text("DISCORD", FONT_SPACERANGER, -240, 43, 1.1, { 1, 1, 1, 1 });
-		TitleText.SetRectAlignment(Horizontal::Center, Vertical::Top);
+		TitleText.SetAnchor(Anchors::Top, Anchors::TopLeft);
 
 		RequestText = Text("", FONT_SPACERANGER, -235, 72, 0.9, { 1, 1, 1, 1 });
-		RequestText.SetRectAlignment(Horizontal::Center, Vertical::Top);
+		RequestText.SetAnchor(Anchors::Top, Anchors::TopLeft);
 
 		AcceptText = Text("", FONT_SPACERANGER, -110, 95, 0.8, { 0.6, 1, 0.6, 1 });
-		AcceptText.SetRectAlignment(Horizontal::Center, Vertical::Top);
+		AcceptText.SetAnchor(Anchors::Top, Anchors::TopLeft);
 
 		DenyText = Text("", FONT_SPACERANGER, 110, 95, 0.8, { 1, 0.6, 0.6, 1 });
-		DenyText.SetRectAlignment(Horizontal::Center, Vertical::Top);
-		DenyText.SetAlignment(Alignment::Right, Alignment::Top);
+		DenyText.SetAnchor(Anchors::Top, Anchors::TopRight);
 
 		KeyAccept = Bind(Key_F1);
 		KeyDeny = Bind(Key_F2);
@@ -111,14 +110,13 @@ namespace IW3SR::Addons
 
 	void Discord::DrawBar()
 	{
-		vec2 header = BarPosition;
-		vec2 headerSize = { BarSize.x, HeaderHeight };
-		UI::Screen.Apply(header, headerSize, Horizontal::Center, Vertical::Top);
-		Draw2D::DrawQuad(vec3(header, 0), headerSize, ColorHeader);
+		HUD header("", BarPosition.x, BarPosition.y, BarSize.x, HeaderHeight, ColorHeader);
+		header.SetAnchor(Anchors::Top, Anchors::TopLeft);
+		header.Render();
 
-		vec2 body = { BarPosition.x, BarPosition.y + HeaderHeight };
-		vec2 bodySize = { BarSize.x, std::max(BarSize.y - HeaderHeight, 0.0f) };
-		UI::Screen.Apply(body, bodySize, Horizontal::Center, Vertical::Top);
-		Draw2D::DrawQuad(vec3(body, 0), bodySize, ColorBackground);
+		HUD body("", BarPosition.x, BarPosition.y + HeaderHeight, BarSize.x, std::max(BarSize.y - HeaderHeight, 0.0f),
+			ColorBackground);
+		body.SetAnchor(Anchors::Top, Anchors::TopLeft);
+		body.Render();
 	}
 }

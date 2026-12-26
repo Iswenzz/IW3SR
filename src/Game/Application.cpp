@@ -18,21 +18,18 @@ void Application::Initialize()
 	Browser::Initialize(true);
 	ThreadPool::Initialize();
 	GConsole::Initialize();
-	Plugins::Load();
+	PluginManager::Start({ .Folders = { Environment::Path(Directory::Plugins) } });
+
+	Listen(UI::Dispatch);
+	Listen(Modules::Dispatch);
+	Listen(GConsole::Dispatch);
 }
 
 void Application::Shutdown()
 {
 	HTTP::Abort();
 	ThreadPool::Shutdown();
-	Plugins::Free();
+	PluginManager::Stop();
 	GConsole::Shutdown();
 	Crash::Shutdown();
-}
-
-void Application::Dispatch(Event& event)
-{
-	UI::Dispatch(event);
-	Modules::Dispatch(event);
-	GConsole::Dispatch(event);
 }

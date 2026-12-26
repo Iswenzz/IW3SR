@@ -478,50 +478,41 @@ namespace IW3SR
 
 		Blank();
 
-		TextureSpecification spec;
-		spec.ID = std::format("portal_view_{}", index);
-		spec.Size = size;
-		spec.Level = 1;
-		spec.Usage = TextureUsage::RenderTarget;
-		spec.Pool = TexturePool::Default;
-
-		AssetManager::Remove(spec.ID);
-		target.Color = Texture::Create(spec);
+		target.Color = Renderer::Device()->CreateTexture({ .Name = std::format("portal_view_{}", index),
+			.Format = RHI::Format::BGRA8,
+			.Width = static_cast<uint32_t>(size.x),
+			.Height = static_cast<uint32_t>(size.y),
+			.Use = RHI::TextureUse_Sampled | RHI::TextureUse_Target });
 		target.Size = size;
-
-		// Texture::Create falls back to the default texture on failure, which is neither the right
-		// size nor a render target -- take the size as proof the real one came back.
-		if (!target.Color || target.Color->GetSize() != size)
-		{
-			target.Color = nullptr;
-			return false;
-		}
-		return true;
+		return target.Color != nullptr;
 	}
 
 	bool GPortal::Capture(PortalTarget& target)
 	{
 		const auto& frame = gfx_renderTargets[R_RENDERTARGET_FRAME_BUFFER];
-		const auto texture = std::static_pointer_cast<DX9Texture>(target.Color);
+		if (!frame.surface.color || !target.Color)
+			return false;
 
-		if (!frame.surface.color || !texture || !texture->Surface)
+		auto* const texture = static_cast<IDirect3DTexture9*>(target.Color->Native());
+		RHI::ComPtr<IDirect3DSurface9> surface;
+		if (!texture || FAILED(texture->GetSurfaceLevel(0, &surface)))
 			return false;
 
 		// The pass we just drew may have left this texture on a sampler, and D3D9 will not blit into
 		// a bound one. Detach it for the copy and put it straight back, so the engine's own record of
 		// what is bound where stays true.
-		uint32_t bound = Unbind(texture->Data);
+		uint32_t bound = Unbind(texture);
 
 		// The corner the pass drew into, which is the target's own size, into the whole target. The
 		// shader reads this by screen position, so the two have to describe the same view.
 		const RECT source = { 0, 0, static_cast<LONG>(target.Size.x), static_cast<LONG>(target.Size.y) };
 		const bool copied =
-			SUCCEEDED(dx->device->StretchRect(frame.surface.color, &source, texture->Surface, nullptr, D3DTEXF_LINEAR));
+			SUCCEEDED(dx->device->StretchRect(frame.surface.color, &source, surface.Get(), nullptr, D3DTEXF_LINEAR));
 
 		for (uint32_t slot = 0; bound; slot++, bound >>= 1)
 		{
 			if (bound & 1)
-				dx->device->SetTexture(slot, texture->Data);
+				dx->device->SetTexture(slot, texture);
 		}
 		return copied;
 	}
@@ -563,9 +554,9 @@ namespace IW3SR
 
 	void GPortal::Bind(const PortalTarget& target, const PortalEndpoint& endpoint)
 	{
-		const auto texture = std::static_pointer_cast<DX9Texture>(target.Color);
-		if (texture && texture->Data)
-			Assign(endpoint.Surface, texture->Data);
+		auto* const texture = target.Color ? static_cast<IDirect3DTexture9*>(target.Color->Native()) : nullptr;
+		if (texture)
+			Assign(endpoint.Surface, texture);
 	}
 
 	void GPortal::Assign(Material* material, IDirect3DTexture9* texture)

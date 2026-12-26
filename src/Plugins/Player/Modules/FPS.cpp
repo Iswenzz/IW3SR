@@ -10,12 +10,10 @@ namespace IW3SR::Addons
 	FPS::FPS() : Module("sr.player.fps", "Player", "FPS")
 	{
 		SwitchText = Text("0", FONT_SPACERANGER, -30, 0, 1.4, { 1, 1, 1, 1 });
-		SwitchText.SetRectAlignment(Horizontal::Right, Vertical::Top);
-		SwitchText.SetAlignment(Alignment::Center, Alignment::Top);
+		SwitchText.SetAnchor(Anchors::TopRight, Anchors::Top);
 
 		FramesText = Text("0", FONT_SPACERANGER, -30, 20, 1.4, { 1, 1, 1, 1 });
-		FramesText.SetRectAlignment(Horizontal::Right, Vertical::Top);
-		FramesText.SetAlignment(Alignment::Center, Alignment::Top);
+		FramesText.SetAnchor(Anchors::TopRight, Anchors::Top);
 
 		ShowSwitch = true;
 		ShowFrames = true;

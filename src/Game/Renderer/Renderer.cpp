@@ -52,8 +52,8 @@ namespace IW3SR
 		GSSAO::Initialize();
 		Modules::Deserialize();
 
-		DX9GraphicsContext::Swap(dx->d3d9, dx->device);
-		Renderer::Initialize(RendererBackend::DX9);
+		Renderer::Initialize({ .Api = RHI::Api::DX9, .Native = dx->device });
+		PluginManager::LoadAll();
 		GUI::Initialize();
 		GVR::Initialize();
 	}
@@ -67,10 +67,9 @@ namespace IW3SR
 		if (window)
 			GVR::Shutdown();
 
-		Browser::Lock();
+		PluginManager::UnloadAll();
 		Renderer::Shutdown();
 		Modules::Serialize();
-		Browser::Unlock();
 
 		R_Shutdown_h(window);
 	}
@@ -92,8 +91,7 @@ namespace IW3SR
 		text.Value = std::format("{:.1f} {:.1f} {:.1f}\n{:.1f} {:.1f} {:.1f}", origin.x, origin.y, origin.z, angles.x,
 			angles.y, angles.z);
 
-		text.SetRectAlignment(Horizontal::Right, Vertical::Fullscreen);
-		text.SetAlignment(Alignment::Right, Alignment::Top);
+		text.SetAnchor(Anchors::TopRight);
 		text.Render();
 	}
 
@@ -170,8 +168,7 @@ namespace IW3SR
 				text.Value =
 					std::format("CoD4 {}\nCoD4x {}\nIW3SR {}", shortversionString, cod4xversion, APPLICATION_VERSION);
 			}
-			text.SetRectAlignment(Horizontal::Right, Vertical::Fullscreen);
-			text.SetAlignment(Alignment::Right, Alignment::Top);
+			text.SetAnchor(Anchors::TopRight);
 		}
 		text.Render();
 	}
@@ -264,29 +261,24 @@ namespace IW3SR
 	HRESULT GRenderer::Reset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* pPresentationParameters)
 	{
 		GVR::PresentSize(pPresentationParameters);
-		DX9GraphicsContext::PresentParameters = *pPresentationParameters;
 
 		HRESULT hr = device->TestCooperativeLevel();
 		if (hr != D3D_OK && hr != D3DERR_DEVICENOTRESET)
 			return IDirect3DDevice9_Reset_h(device, pPresentationParameters);
 
-		Browser::Lock();
 		Swaps.Clear();
 		GPortal::Shutdown(); // hand the colour maps back before the render targets are released
 		GWater::Shutdown();
 		GSSAO::Shutdown();
 
-		GPUResource::NotifyBeforeReset();
-		ImGui_ImplAPI_InvalidateDeviceObjects();
+		Renderer::BeforeReset();
 		hr = IDirect3DDevice9_Reset_h(device, pPresentationParameters);
 
 		if (SUCCEEDED(hr))
 		{
-			GPUResource::NotifyAfterReset();
-			ImGui_ImplAPI_CreateDeviceObjects();
+			Renderer::AfterReset();
 			PendingMaterialUpdate = true;
 		}
-		Browser::Unlock();
 		return hr;
 	}
 
@@ -340,9 +332,8 @@ namespace IW3SR
 				auto instance = Browser::Get("browser");
 				if (instance && instance->Open && instance->Texture)
 				{
-					auto dxTexture = std::static_pointer_cast<DX9Texture>(instance->Texture);
 					Swaps.Add("sr_screen", reinterpret_cast<void**>(&material->textureTable[0].u.image->texture.map),
-						dxTexture->Data);
+						static_cast<IDirect3DTexture9*>(instance->Texture->Native()));
 				}
 			}
 		}
