@@ -72,6 +72,7 @@ namespace IW3SR
 
 		static void Initialize();
 
+		static void RecordFrame();
 		static int QueueAudioData(audioSample_t* sample);
 		static void IncomingVoiceData(uint8_t talker, uint8_t* data, int size);
 
@@ -84,6 +85,8 @@ namespace IW3SR
 		static inline SpeexBits* EncoderBits = nullptr;
 		static inline int SpeexFrameSize = 0;
 		static inline SRC_STATE_tag* Downsampler = nullptr;
+		static inline void* CaptureBuffer = nullptr;
+		static inline void* CaptureTable = nullptr;
 		static inline std::vector<float> Captured;
 		static inline std::vector<float> Narrow;
 		static inline std::vector<int16_t> Frame;
@@ -95,6 +98,8 @@ namespace IW3SR
 		static bool CreateEncoder();
 		static bool CreateSpeexEncoder();
 		static void ResetCapture();
+		static bool CaptureAlive(void* buffer);
+		static void ReopenCapture(dsound_sample_t* sample);
 		static int EncodeOpus();
 		static int EncodeSpeex();
 	};

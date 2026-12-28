@@ -76,9 +76,13 @@ namespace IW3SR
 
 	using SendVoiceData_t = int(__cdecl*)(const uint8_t* data, int bytes);
 	using UpdateSample_t = void(__cdecl*)(dsound_sample_t* sample, const void* data, int length);
+	using Record_t = HRESULT(__cdecl*)(dsound_sample_t* sample);
 
 	static dsound_sample_t** ClientSamples = Signature(0xCC1B4D0);
 	static IDirectSound** DirectSound = Signature(0xD5EC44C);
+	static IDirectSoundCapture** CaptureDevice = Signature(0xD5EC458);
+	static dsound_sample_t** RecordSample = Signature(0xD5EC45C);
+	static bool* Recording = Signature(0xD5EC42F);
 	static float* MicScaler = Signature(0x71FB08);
 	static float* VoiceLevel = Signature(0xCC1B4CC);
 	static uint8_t* TalkKeyHeld = Signature(0x8F176C);
@@ -88,8 +92,10 @@ namespace IW3SR
 
 	static SendVoiceData_t SendVoiceData = nullptr;
 	static UpdateSample_t UpdateSample = nullptr;
+	static Record_t Record = nullptr;
 
-	// Both called as retail calls them, so they cover CoD4X's Voice_Init as well as the stock one.
+	// Called as retail calls them, so they cover CoD4X's Voice_Init as well as the stock one.
+	static Hook<void()> Record_Frame_h(0x4ED380, GVoice::RecordFrame);
 	static Hook<int(audioSample_t* sample)> Record_QueueAudioDataForEncoding_h(0x4ED320, GVoice::QueueAudioData);
 	static Hook<void(uint8_t talker, uint8_t* data, int size)>
 		Voice_IncomingVoiceData_h(0x57AF60, GVoice::IncomingVoiceData);
@@ -380,8 +386,10 @@ namespace IW3SR
 
 		SendVoiceData = reinterpret_cast<SendVoiceData_t>(ASM_LOAD(Client_SendVoiceData_h));
 		UpdateSample = reinterpret_cast<UpdateSample_t>(ASM_LOAD(DSound_UpdateSample_h));
+		Record = reinterpret_cast<Record_t>(ASM_LOAD(DSound_Record_h));
 
 		DirectSoundCaptureCreate_h.Install();
+		Record_Frame_h.Install();
 		Record_QueueAudioDataForEncoding_h.Install();
 		Voice_IncomingVoiceData_h.Install();
 	}
@@ -427,6 +435,54 @@ namespace IW3SR
 
 		if (Downsampler)
 			src_reset(Downsampler);
+	}
+
+	// The buffer can be gone while the game still records from it. A live one keeps the function table it was
+	// made with; its memory may be unmapped, so it is read through the system.
+	bool GVoice::CaptureAlive(void* buffer)
+	{
+		void* table = nullptr;
+		if (!buffer || !ReadProcessMemory(GetCurrentProcess(), buffer, &table, sizeof(table), nullptr) || !table)
+			return false;
+
+		if (buffer != CaptureBuffer)
+		{
+			CaptureBuffer = buffer;
+			CaptureTable = table;
+		}
+		return table == CaptureTable;
+	}
+
+	// On a new device, since the old one may have gone with its buffer. Neither is released: what is left of
+	// them is not known. Without a microphone the game stops recording until sound restarts.
+	void GVoice::ReopenCapture(dsound_sample_t* sample)
+	{
+		Log::WriteLine(Channel::Warning, "The microphone was lost, opening it again.");
+
+		*Recording = false;
+		*RecordSample = nullptr;
+		sample->DSCB = nullptr;
+		CaptureBuffer = nullptr;
+		ResetCapture();
+
+		IDirectSoundCapture* device = nullptr;
+		if (FAILED(DirectSoundCaptureCreate(nullptr, &device, nullptr)))
+			return;
+
+		*CaptureDevice = device;
+		Record(sample);
+	}
+
+	void GVoice::RecordFrame()
+	{
+		dsound_sample_t* sample = *RecordSample;
+		if (!sample)
+			return;
+
+		if (CaptureAlive(sample->DSCB))
+			Record_Frame_h();
+		else
+			ReopenCapture(sample);
 	}
 
 	// Voice activity detection and DTX, which retail turns on, drop frames they judge to be noise to the

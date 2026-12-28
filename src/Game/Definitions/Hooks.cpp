@@ -700,6 +700,16 @@ namespace IW3SR
 		a.ret();
 	}
 
+	// cdecl (sample) onto DSound_Record, which takes the sample in esi.
+	ASM_FUNCTION(DSound_Record_h)
+	{
+		a.push(x86::esi);
+		a.mov(x86::esi, x86::dword_ptr(x86::esp, 0x08)); // sample
+		a.call(imm(0x4ED610));
+		a.pop(x86::esi);
+		a.ret();
+	}
+
 	ASM_FUNCTION(DSound_UpdateSample_h)
 	{
 		a.pushad();
