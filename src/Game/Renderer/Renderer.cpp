@@ -61,6 +61,7 @@ namespace IW3SR
 	void GRenderer::Shutdown(int window)
 	{
 		Swaps.Clear();
+		ScreenTexture = nullptr;
 		GPortal::Shutdown();
 		GWater::Shutdown();
 		GSSAO::Shutdown();
@@ -307,6 +308,7 @@ namespace IW3SR
 	{
 		// Put back first: adding over a live swap would record the swapped texture as the original.
 		Swaps.Clear();
+		ScreenTexture = nullptr;
 		GMaterials::WarnOnOverflow();
 
 		if (!rgp->world)
@@ -332,8 +334,9 @@ namespace IW3SR
 				auto instance = Browser::Get("browser");
 				if (instance && instance->Open && instance->Texture)
 				{
+					ScreenTexture = instance->Texture;
 					Swaps.Add("sr_screen", reinterpret_cast<void**>(&material->textureTable[0].u.image->texture.map),
-						static_cast<IDirect3DTexture9*>(instance->Texture->Native()));
+						static_cast<IDirect3DTexture9*>(ScreenTexture->Native()));
 				}
 			}
 		}

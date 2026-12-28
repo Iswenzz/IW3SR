@@ -28,6 +28,8 @@ namespace IW3SR::Addons
 	{
 		Browser::Remove("browser");
 		Instance = nullptr;
+		Shown = nullptr;
+		GRenderer::UpdateMaterials();
 	}
 
 	void CEF::Menu()
@@ -44,14 +46,11 @@ namespace IW3SR::Addons
 	void CEF::OnRender()
 	{
 		static std::string prevUrl = "";
-		static bool prevHasTexture = false;
 
 		static const auto cef_url = Dvar::Find("cef_url");
 
 		if (Instance)
 		{
-			const bool hasTexture = !!Instance->Texture;
-
 			// The page window closes itself from its title bar, which is the same as unticking it.
 			// Only a window that was on screen last frame can have been closed; before that it is
 			// simply one that was never opened.
@@ -65,11 +64,13 @@ namespace IW3SR::Addons
 			{
 				if (cef_url->current.string != prevUrl)
 					Browser::SetURL(Instance, PageURL(cef_url->current.string));
-				if (hasTexture != prevHasTexture)
+				if (Instance->Texture != Shown)
+				{
+					Shown = Instance->Texture;
 					GRenderer::UpdateMaterials();
+				}
 			}
 			prevUrl = cef_url->current.string;
-			prevHasTexture = hasTexture;
 		}
 		Browser::Frame();
 	}

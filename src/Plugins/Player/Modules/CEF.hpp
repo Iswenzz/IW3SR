@@ -19,6 +19,8 @@ namespace IW3SR::Addons
 		void OnRender() override;
 
 	private:
+		Ref<RHI::Texture> Shown;
+
 		static std::string PageURL(std::string url);
 
 		SERIALIZE_POLY(CEF, Module, Interactive)

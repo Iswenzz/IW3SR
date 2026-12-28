@@ -38,6 +38,7 @@ namespace IW3SR
 
 	private:
 		static inline PointerSwap Swaps;
+		static inline Ref<RHI::Texture> ScreenTexture; // the engine takes no reference to a map it draws
 		static inline std::atomic<bool> PendingMaterialUpdate = false;
 
 		static void ApplyMaterials();
