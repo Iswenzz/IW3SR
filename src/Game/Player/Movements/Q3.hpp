@@ -2,9 +2,20 @@
 // https://github.com/xoxor4d/iw3xo-dev/blob/master/src/components/modules/movement.cpp
 #include "CoD4.hpp"
 
+#define FALL_GROUNDED 1e9f // In place of the last step of a fall, for a player who stands
+
 namespace IW3SR
 {
-	class Q3
+	// The height and the vertical speed a fall starts with, all that decides where it overbounces.
+	struct Q3Fall
+	{
+		float Height = 0;
+		float Velocity = 0;
+
+		bool operator==(const Q3Fall&) const = default;
+	};
+
+	class API Q3
 	{
 	public:
 		static void WalkMove(pmove_t* pm, pml_t* pml, bool cpm = false);
@@ -14,6 +25,8 @@ namespace IW3SR
 		static void KeepFall(pmove_t* pm);
 		static void Land(pmove_t* pm, pml_t* pml);
 		static float FallSpeed(double height, double velocity, double gravity);
+		static std::optional<Q3Fall> NextFall(const playerState_s* ps, bool jump = false);
+		static bool Overbounces(const Q3Fall& fall, float floor, int gravity);
 		static void AirControl(pmove_t* pm, pml_t* pml, const vec3& wishdir, float wishspeed);
 		static void Accelerate(playerState_s* ps, pml_t* pml, const vec3& wishdir, float wishspeed, float accel);
 		static void AccelerateWalk(const vec3& wishdir, pml_t* pml, playerState_s* ps, float wishspeed, float accel);

@@ -28,7 +28,6 @@
 #define FALL_MIN_SPEED 10.0
 #define FALL_BOUNCE_SPEED 80.0f // Slower ones, off a spawn or a step, do not go straight up
 #define FALL_DRIFT 4.0f
-#define FALL_GROUNDED 1e9f
 #define FALL_STILL_SPEED 5.0f // What the ground friction of one FALL_STEP stops
 #define GROUND_DISTANCE 0.25f
 #define SURFACE_EPSILON 0.125
@@ -211,7 +210,7 @@ namespace IW3SR
 			// From the floor itself, which a player stands up to GROUND_DISTANCE above
 			if (!grounded || std::abs(ps->origin[2] - fall[0]) > 2.0f * GROUND_DISTANCE)
 				fall[0] = ps->origin[2];
-			fall[1] = ps->velocity[2];
+			fall[1] = std::nearbyint(ps->velocity[2]); // Whole between two frames of Quake 3
 		}
 		const float gravity = static_cast<float>(ps->gravity) * pml->frametime;
 
@@ -274,8 +273,9 @@ namespace IW3SR
 
 		if (speed == 0.0f)
 		{
+			// Without OVERCLIP, whose rest a CPM jump would add to its own speed
 			if (glm::dot(ps->velocity, normal) < 0.0f)
-				ClipVelocity(ps->velocity, normal, ps->velocity, OVERCLIP);
+				ClipVelocity(ps->velocity, normal, ps->velocity, 1.0f);
 		}
 		else if (still)
 			ps->velocity = { 0.0f, 0.0f, speed };
@@ -301,6 +301,32 @@ namespace IW3SR
 				return velocity < -FALL_MIN_SPEED ? static_cast<float>(velocity) : 0.0f;
 		}
 		return 0.0f;
+	}
+
+	// The fall a player is in, or for one who stands the fall of stepping off or of a jump.
+	std::optional<Q3Fall> Q3::NextFall(const playerState_s* ps, bool jump)
+	{
+		static const auto jump_height = Dvar::Find("jump_height");
+
+		if (!PMove::HasOverbounce() || ps->pm_type >= PM_DEAD || ps->pm_flags & PMF_LADDER)
+			return std::nullopt;
+
+		const vec3& fall = ps->vLadderVec;
+		if (ps->groundEntityNum == ENTITYNUM_NONE)
+		{
+			if (fall[2] == FALL_GROUNDED || glm::dot(fall, fall) < 1.01f)
+				return std::nullopt;
+			return Q3Fall{ fall[0], fall[1] };
+		}
+		const float start = fall[2] == FALL_GROUNDED ? fall[0] : ps->origin[2];
+		const float gravity = static_cast<float>(ps->gravity);
+		return Q3Fall{ start, jump ? std::nearbyint(std::sqrt(2.0f * gravity * jump_height->current.value)) : 0.0f };
+	}
+
+	// Floor is the height a player stands at there, SURFACE_EPSILON above the surface.
+	bool Q3::Overbounces(const Q3Fall& fall, float floor, int gravity)
+	{
+		return FallSpeed(fall.Height - floor, fall.Velocity, gravity) < -FALL_BOUNCE_SPEED;
 	}
 
 	void Q3::GroundTrace(pmove_t* pm, pml_t* pml)
