@@ -50,6 +50,7 @@ namespace IW3SR
 		static bool Predicted(std::string_view model, cpose_t* pose);
 		static bool HasQ3Weapons();
 		static bool IsQ3Cpm();
+		static bool HasOverbounce();
 		static const Q3WeaponState* FindWeapons(int commandTime);
 		static vec3 GetEyePos();
 		static vec3 GetVelocity();

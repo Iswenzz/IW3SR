@@ -10,6 +10,10 @@ namespace IW3SR
 		static void WalkMove(pmove_t* pm, pml_t* pml, bool cpm = false);
 		static void AirMove(pmove_t* pm, pml_t* pml, bool cpm = false);
 		static void GroundTrace(pmove_t* pm, pml_t* pml);
+		static void StartFall(pmove_t* pm, pml_t* pml);
+		static void KeepFall(pmove_t* pm);
+		static void Land(pmove_t* pm, pml_t* pml);
+		static float FallSpeed(double height, double velocity, double gravity);
 		static void AirControl(pmove_t* pm, pml_t* pml, const vec3& wishdir, float wishspeed);
 		static void Accelerate(playerState_s* ps, pml_t* pml, const vec3& wishdir, float wishspeed, float accel);
 		static void AccelerateWalk(const vec3& wishdir, pml_t* pml, playerState_s* ps, float wishspeed, float accel);
