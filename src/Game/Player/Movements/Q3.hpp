@@ -3,6 +3,7 @@
 #include "CoD4.hpp"
 
 #define FALL_GROUNDED 1e9f // In place of the last step of a fall, for a player who stands
+#define FALL_WORTH_SPEED 400.0f // A jump lands on its own floor with 250
 
 namespace IW3SR
 {
@@ -26,7 +27,7 @@ namespace IW3SR
 		static void Land(pmove_t* pm, pml_t* pml);
 		static float FallSpeed(double height, double velocity, double gravity);
 		static std::optional<Q3Fall> NextFall(const playerState_s* ps, bool jump = false);
-		static bool Overbounces(const Q3Fall& fall, float floor, int gravity);
+		static bool Overbounces(const Q3Fall& fall, float floor, int gravity, float minSpeed = FALL_WORTH_SPEED);
 		static void AirControl(pmove_t* pm, pml_t* pml, const vec3& wishdir, float wishspeed);
 		static void Accelerate(playerState_s* ps, pml_t* pml, const vec3& wishdir, float wishspeed, float accel);
 		static void AccelerateWalk(const vec3& wishdir, pml_t* pml, playerState_s* ps, float wishspeed, float accel);

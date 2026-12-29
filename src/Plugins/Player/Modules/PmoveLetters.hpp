@@ -16,6 +16,7 @@ namespace IW3SR::Addons
 		bool ShowStepOff;
 		bool ShowJump;
 		bool ShowFall;
+		float MinSpeed;
 
 		PmoveLetters();
 		virtual ~PmoveLetters() = default;
@@ -29,6 +30,6 @@ namespace IW3SR::Addons
 		static std::optional<float> AimedFloor(const playerState_s& ps);
 
 		SERIALIZE_POLY(PmoveLetters, Module, FlagsText, TimeText, OverbounceText, Flags, ShowTime, ShowStepOff, ShowJump,
-			ShowFall)
+			ShowFall, MinSpeed)
 	};
 }

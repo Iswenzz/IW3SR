@@ -29,13 +29,13 @@ namespace IW3SR::Addons
 
 	PmoveLetters::PmoveLetters() : Module("sr.player.pmove", "Player", "PMove")
 	{
-		FlagsText = Text("", FONT_SPACERANGER, 150, 20, 1.4, { 1, 1, 1, 1 });
+		FlagsText = Text("", FONT_OPENSANS, 150, 20, 1.4, { 1, 1, 1, 1 });
 		FlagsText.SetAnchor(Anchors::Center);
 
-		TimeText = Text("0", FONT_SPACERANGER, 200, 20, 1.4, { 1, 1, 1, 1 });
+		TimeText = Text("0", FONT_OPENSANS, 200, 20, 1.4, { 1, 1, 1, 1 });
 		TimeText.SetAnchor(Anchors::Center);
 
-		OverbounceText = Text("", FONT_SPACERANGER, -60, 0, 1.4, { 1, 1, 0, 1 });
+		OverbounceText = Text("", FONT_OPENSANS, -60, 0, 1.4, { 0, 1, 1, 1 });
 		OverbounceText.SetAnchor(Anchors::Center);
 
 		Flags = 0;
@@ -46,6 +46,7 @@ namespace IW3SR::Addons
 		ShowStepOff = true;
 		ShowJump = true;
 		ShowFall = true;
+		MinSpeed = FALL_WORTH_SPEED;
 	}
 
 	void PmoveLetters::Menu()
@@ -61,6 +62,9 @@ namespace IW3SR::Addons
 			ImGui::Property("B - Fall");
 			ImGui::Switch("##fall", &ShowFall);
 			ImGui::Tooltip("The current fall overbounces on the floor below.");
+			ImGui::Property("Minimum Speed");
+			ImGui::SliderFloat("##minspeed", &MinSpeed, 80, 1000, "%.0f");
+			ImGui::Tooltip("Only show overbounces that land at least this fast. A jump lands with 250.");
 			ImGui::EndSection();
 		}
 		if (ImGui::BeginSection("Flags"))
@@ -123,15 +127,15 @@ namespace IW3SR::Addons
 			if (!ShowFall)
 				return letters;
 			const auto floor = FindFloor(ps, ps.origin, ps.origin - vec3(0.0f, 0.0f, TRACE_DISTANCE));
-			if (floor && Q3::Overbounces(*fall, *floor, ps.gravity))
+			if (floor && Q3::Overbounces(*fall, *floor, ps.gravity, MinSpeed))
 				letters += 'B';
 		}
 		else if (ShowStepOff || ShowJump)
 		{
 			const auto floor = AimedFloor(ps);
-			if (floor && ShowStepOff && Q3::Overbounces(*fall, *floor, ps.gravity))
+			if (floor && ShowStepOff && Q3::Overbounces(*fall, *floor, ps.gravity, MinSpeed))
 				letters += 'G';
-			if (floor && ShowJump && Q3::Overbounces(*Q3::NextFall(&ps, true), *floor, ps.gravity))
+			if (floor && ShowJump && Q3::Overbounces(*Q3::NextFall(&ps, true), *floor, ps.gravity, MinSpeed))
 				letters += 'J';
 		}
 		return letters;

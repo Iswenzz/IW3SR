@@ -323,10 +323,11 @@ namespace IW3SR
 		return Q3Fall{ start, jump ? std::nearbyint(std::sqrt(2.0f * gravity * jump_height->current.value)) : 0.0f };
 	}
 
-	// Floor is the height a player stands at there, SURFACE_EPSILON above the surface.
-	bool Q3::Overbounces(const Q3Fall& fall, float floor, int gravity)
+	// Floor is the height a player stands at there, SURFACE_EPSILON above the surface. Slower landings than minSpeed
+	// overbounce as well, but give nothing worth taking.
+	bool Q3::Overbounces(const Q3Fall& fall, float floor, int gravity, float minSpeed)
 	{
-		return FallSpeed(fall.Height - floor, fall.Velocity, gravity) < -FALL_BOUNCE_SPEED;
+		return FallSpeed(fall.Height - floor, fall.Velocity, gravity) < -std::max(minSpeed, FALL_BOUNCE_SPEED);
 	}
 
 	void Q3::GroundTrace(pmove_t* pm, pml_t* pml)
