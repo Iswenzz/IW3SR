@@ -39,9 +39,9 @@ set(SENTRY_DSN "https://549fb8644c528d116b01e65a61214004@o4512017499815936.inges
 
 # Libraries that players have from older versions. They are inside IW3SR.dll now, which takes these files away.
 set(APPLICATION_RETIRED
-	PolyHook_2.dll Zycore.dll Zydis.dll asmjit.dll asmtk.dll bz2.dll crashpad_wer.dll imgui.dll implot.dll jsoncpp.dll
-	legacy.dll libcrypto-3.dll libcurl.dll libssh2.dll libssl-3.dll libzippp.dll openxr_loader.dll opus.dll
-	samplerate.dll sentry.dll speex-1.dll zip.dll zlib1.dll)
+	PolyHook_2.dll Zycore.dll Zydis.dll asmjit.dll asmtk.dll bz2.dll crashpad_wer.dll d3dx9_43.dll imgui.dll implot.dll
+	jsoncpp.dll legacy.dll libcrypto-3.dll libcurl.dll libssh2.dll libssl-3.dll libzippp.dll openxr_loader.dll
+	opus.dll samplerate.dll sentry.dll speex-1.dll zip.dll zlib1.dll)
 
 # Build
 add_subdirectory(engine)
