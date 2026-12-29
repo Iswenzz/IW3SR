@@ -17,6 +17,8 @@ target_sources(Player PRIVATE
 	Movements.cpp
 	PmoveHud.hpp
 	PmoveHud.cpp
+	PmoveLetters.hpp
+	PmoveLetters.cpp
 	Snap.hpp
 	Snap.cpp
 	Velocity.hpp
