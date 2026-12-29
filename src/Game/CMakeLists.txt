@@ -25,6 +25,7 @@ target_link_libraries(IW3SR PRIVATE dsound Opus::opus SampleRate::samplerate spe
 # API
 target_link_libraries(IW3SR.API INTERFACE IW3SR)
 target_compile_definitions(IW3SR.API INTERFACE API=IMPORT)
+iz_share_imgui(IW3SR IW3SR.API)
 
 # Tree
 get_target_property(SOURCES IW3SR SOURCES)

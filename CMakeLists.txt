@@ -37,6 +37,12 @@ set(APPLICATION_ID "IW3SR")
 set(APPLICATION_VERSION ${CMAKE_PROJECT_VERSION})
 set(SENTRY_DSN "https://549fb8644c528d116b01e65a61214004@o4512017499815936.ingest.de.sentry.io/4512017504206928")
 
+# Libraries that players have from older versions. They are inside IW3SR.dll now, which takes these files away.
+set(APPLICATION_RETIRED
+	PolyHook_2.dll Zycore.dll Zydis.dll asmjit.dll asmtk.dll bz2.dll crashpad_wer.dll imgui.dll implot.dll jsoncpp.dll
+	legacy.dll libcrypto-3.dll libcurl.dll libssh2.dll libssl-3.dll libzippp.dll openxr_loader.dll opus.dll
+	samplerate.dll sentry.dll speex-1.dll zip.dll zlib1.dll)
+
 # Build
 add_subdirectory(engine)
 add_subdirectory(src)
@@ -47,6 +53,7 @@ iz_resource_archives(TARGET IW3SR SOURCE ${CMAKE_SOURCE_DIR}/resources
 	NAMES fonts shaders textures)
 
 # Install
+iz_install_retired(${COD4}/iw3sr/Bin)
 install(TARGETS CEF CrashReporter RUNTIME
 	DESTINATION ${COD4}/iw3sr/Bin)
 
@@ -92,7 +99,6 @@ install(DIRECTORY
 
 install(FILES
 	${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/sentry-native/crashpad_handler.exe
-	${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/zlib1.dll
 	DESTINATION ${COD4}/iw3sr/Bin)
 
 # The VC++ runtime our binaries import, shipped beside them so no redistributable has to be installed.
