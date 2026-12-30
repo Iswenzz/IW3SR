@@ -78,6 +78,18 @@ namespace IW3SR
 		Dvar::Unregister();
 	}
 
+	// Chromium ends the whole game when its graphics process keeps failing, so only those who want the page run it.
+	// It has to start on the thread that shuts it down, and the menu turns modules on from the render thread.
+	void GSystem::StartBrowser()
+	{
+		const auto start = []
+		{
+			if (!Browser::Active && !IsShutdown)
+				Browser::Initialize(true);
+		};
+		Initialized ? Tasks.Add(start) : start();
+	}
+
 	void GSystem::Quit()
 	{
 		Shutdown(0);

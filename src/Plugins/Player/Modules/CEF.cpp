@@ -1,5 +1,7 @@
 #include "CEF.hpp"
 
+#include "Game/System/System.hpp"
+
 namespace IW3SR::Addons
 {
 	CEF::CEF() : Module("sr.player.cef", "Player", "Browser") { }
@@ -19,6 +21,7 @@ namespace IW3SR::Addons
 
 	void CEF::Initialize()
 	{
+		GSystem::StartBrowser();
 		Instance = Browser::Add("browser", PageURL(Dvar::Get<char*>("cef_url")), { 20, 20 }, { 500, 300 });
 		Instance->Window->Name = "Browser";
 		Instance->Window->Open = Interactive;
@@ -51,6 +54,9 @@ namespace IW3SR::Addons
 
 		if (Instance)
 		{
+			if (Browser::Active && !Instance->Open)
+				Browser::Start(Instance);
+
 			// The page window closes itself from its title bar, which is the same as unticking it.
 			// Only a window that was on screen last frame can have been closed; before that it is
 			// simply one that was never opened.
@@ -69,8 +75,8 @@ namespace IW3SR::Addons
 					Shown = Instance->Texture;
 					GRenderer::UpdateMaterials();
 				}
+				prevUrl = cef_url->current.string;
 			}
-			prevUrl = cef_url->current.string;
 		}
 		Browser::Frame();
 	}

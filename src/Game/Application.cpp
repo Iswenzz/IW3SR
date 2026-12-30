@@ -15,7 +15,6 @@ void Application::Prepare()
 void Application::Initialize()
 {
 	Crash::Initialize();
-	Browser::Initialize(true);
 	ThreadPool::Initialize();
 	GConsole::Initialize();
 	PluginManager::Start({ .Folders = { Environment::Path(Directory::Plugins) } });
