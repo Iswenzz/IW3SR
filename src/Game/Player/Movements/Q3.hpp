@@ -25,6 +25,7 @@ namespace IW3SR
 		static void StartFall(pmove_t* pm, pml_t* pml);
 		static void KeepFall(pmove_t* pm);
 		static void Land(pmove_t* pm, pml_t* pml);
+		static float LandingSpeed(const playerState_s* ps, float floor, float speed);
 		static float FallSpeed(double height, double velocity, double gravity);
 		static std::optional<Q3Fall> NextFall(const playerState_s* ps, bool jump = false);
 		static bool Overbounces(const Q3Fall& fall, float floor, int gravity, float minSpeed = FALL_WORTH_SPEED);
